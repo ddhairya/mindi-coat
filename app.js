@@ -6,7 +6,7 @@ const {
   getLegalCards,
   getProvisionalHathWinner,
   chooseBotCard
-} = window.GameEngine;
+} = window.GameEngine; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500;
 
 function CardView({ card, onClick, disabled, isWinning, small }) {
   if (!card) return null;
@@ -109,7 +109,7 @@ function App() {
   const [teamMindis, setTeamMindis] = useState([0, 0]);
   const [teamHaths, setTeamHaths] = useState([0, 0]);
   const [playerHaths, setPlayerHaths] = useState([]);
-  const [roundSummary, setRoundSummary] = useState(null);
+  const [roundSummary, setRoundSummary] = useState(null); const [roundTransitionPending, setRoundTransitionPending] = useState(false); const [roundTransitionPending, setRoundTransitionPending] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [playMode, setPlayMode] = useState('SOLO');
   const [roomInput, setRoomInput] = useState('');
@@ -260,7 +260,7 @@ function App() {
     if (!roomCode || roomIsHost || !window.mindiDatabase) return false;
     if (action.kind === 'PLAY_CARD') {
       setIsCardLanding(true);
-      setTimeout(() => setIsCardLanding(false), 250);
+      setTimeout(() => setIsCardLanding(false), CARD_LANDING_DELAY_MS);
     }
     window.mindiDatabase.ref(`rooms/${roomCode}/actions`).push({ ...action, actorUid: onlineUid });
     return true;
@@ -329,7 +329,7 @@ function App() {
     setTeamMindis([0, 0]);
     setTeamHaths([0, 0]);
     setPlayerHaths(Array(count).fill(0));
-    setRoundSummary(null);
+    setRoundSummary(null); setRoundTransitionPending(false); setRoundTransitionPending(false);
     setAwaitingRevealChoice(false);
     setMustPlayTrump(false);
 
@@ -367,7 +367,7 @@ function App() {
     setScreen('PLAY');
   };
 
-  const handleSelectHiddenTrump = (card, seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
+  const startOver = () => { if (!window.confirm('Start over? This resets the current match and starts a new round with the same mode and settings.')) return; setDealer(0); setCoatHolder(null); setBavaniyoHolder(null); startNewRound(0, playerCount, trumpMode); }; const dealNextRound = () => { if (roundTransitionPending || !roundSummary) return; setRoundTransitionPending(true); setTimeout(() => { startNewRound(roundSummary.nextDealer); setRoundTransitionPending(false); }, ROUND_START_DELAY_MS); }; const handleSelectHiddenTrump = (card, seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
     const updatedHands = hands.map((h, idx) =>
       idx === seat ? h.filter(c => c.id !== card.id) : h
     );
@@ -409,14 +409,14 @@ function App() {
       setTimeout(() => {
         setIsCardLanding(false);
         resolveCompletedHath(nextHath, updatedHands, activeTrump);
-      }, 900);
+      }, HATH_COLLECTION_DELAY_MS);
     } else {
       const nextSeat = (seat + 1) % playerCount;
       // A short landing beat keeps the card placement readable without slowing play.
       setTimeout(() => {
         setTurn(nextSeat);
         setIsCardLanding(false);
-      }, 140);
+      }, CARD_LANDING_DELAY_MS);
     }
   };
 
@@ -440,7 +440,7 @@ function App() {
     setPlayerHaths(nextPlayerHaths);
     setCurrentHath([]);
 
-    // Check if round is finished (no cards left in hands, ignoring 1 Hidden Trump if unrevealed)
+    // Check if round is finished (no cards left in hands, ignoring 1 Hide Trump if unrevealed)
     const cardsRemaining = updatedHands.reduce((sum, h) => sum + h.length, 0);
     if (cardsRemaining === 0) {
       finishRound(nextTeamMindis, nextTeamHaths);
@@ -497,7 +497,7 @@ function App() {
       if (finalMindis[0] === totalMindis || finalMindis[1] === totalMindis) {
         roundWinnerTeam = finalMindis[0] === totalMindis ? 0 : 1;
         nextCoat = roundWinnerTeam;
-        headline = `MINDI COAT! Team ${roundWinnerTeam === 0 ? 'A' : 'B'} captured all ${totalMindis} Mindis!`;
+        headline = `Mindi Koat! Team ${roundWinnerTeam === 0 ? 'A' : 'B'} captured all ${totalMindis} Mindis!`;
       } else if (finalMindis[0] !== finalMindis[1]) {
         roundWinnerTeam = finalMindis[0] > finalMindis[1] ? 0 : 1;
         headline = `Team ${roundWinnerTeam === 0 ? 'A' : 'B'} won with ${finalMindis[roundWinnerTeam]} Mindis!`;
@@ -529,21 +529,21 @@ function App() {
     });
   };
 
-  // Handle Bot turns & Human Hidden Trump prompt
+  // Handle Bot turns & Human Hide Trump prompt
   useEffect(() => {
     if (screen !== 'PLAY' || roundSummary || awaitingHidePick || isCardLanding) return;
     if (currentHath.length === playerCount) return;
 
     const currentHand = hands[turn] || [];
     if (currentHand.length === 0) {
-      // The Hidden Trump is the hider's final card if nobody revealed it earlier.
+      // The Hide Trump is the hider's final card if nobody revealed it earlier.
       // Return it before the last Hath so every player can complete the trick.
       if (trumpMode === 'HIDDEN' && !trumpSuit && hiddenCard && turn === trumpHiderSeat) {
         setHands(prev => prev.map((h, idx) =>
           idx === trumpHiderSeat ? [...h, hiddenCard] : h
         ));
         setTrumpSuit(hiddenCard.suit);
-        setStatusMsg(`Final Hath: hidden Trump is revealed automatically (${hiddenCard.symbol}).`);
+        setStatusMsg(`Final Hath: Hide Trump is revealed automatically (${hiddenCard.symbol}).`);
       }
       return;
     }
@@ -562,7 +562,7 @@ function App() {
       if (playMode === 'ONLINE' && roomIsHost && turn !== 0) return;
       if (canAskReveal && !awaitingRevealChoice) {
         setAwaitingRevealChoice(true);
-        setStatusMsg('You have no cards of the led suit! Reveal the hidden Trump or skip?');
+        setStatusMsg('You have no cards of the led suit! Reveal the Hide Trump or skip?');
       }
       return;
     }
@@ -572,10 +572,10 @@ function App() {
       let activeTrump = trumpSuit;
       let botHands = hands;
       if (canAskReveal) {
-        // Bot reveals hidden trump
+        // Bot reveals Hide Trump
         activeTrump = hiddenCard.suit;
         setTrumpSuit(activeTrump);
-        // Return Hidden Trump to hider's hand
+        // Return Hide Trump to hider's hand
         botHands = hands.map((h, idx) =>
           idx === trumpHiderSeat ? [...h, hiddenCard] : h
         );
@@ -588,7 +588,7 @@ function App() {
         ? chooseBotCard(trumpCards, currentHath, activeTrump, playerCount)
         : chooseBotCard(latestHand, currentHath, activeTrump, playerCount);
       playCardToTable(turn, botPick, botHands);
-    }, 650);
+    }, BOT_TURN_DELAY_MS);
 
     return () => clearTimeout(timer);
   }, [turn, screen, currentHath, hands, trumpSuit, hiddenCard, trumpMode, trumpHiderSeat, playerCount, awaitingHidePick, roundSummary, playMode, onlinePlayers, roomIsHost, isCardLanding]);
@@ -600,7 +600,7 @@ function App() {
     );
     setMustPlayTrump((hands[seat] || []).some(card => card.suit === hiddenCard.suit));
     setAwaitingRevealChoice(false);
-    setStatusMsg(`Hidden Trump revealed: ${hiddenCard.label}${hiddenCard.symbol}! Play a card.`);
+    setStatusMsg(`Hide Trump revealed: ${hiddenCard.label}${hiddenCard.symbol}! Play a card.`);
   };
 
   const provisionalWinner = getProvisionalHathWinner(currentHath, trumpSuit);
@@ -638,8 +638,8 @@ function App() {
     return (
       <div className="max-w-md mx-auto p-6 flex flex-col justify-center min-h-screen gap-6">
         <div className="text-center">
-          <h1 className="text-4xl font-extrabold text-amber-400 tracking-tight">Mindi Coat</h1>
-          <p className="text-emerald-200 text-sm mt-1">Traditional Partnership & Bavaniyo Rules</p>
+          <h1 className="text-4xl font-extrabold text-amber-400 tracking-tight">Mindi Koat</h1>
+          
         </div>
 
         <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-5 space-y-5 shadow-xl">
@@ -697,7 +697,7 @@ function App() {
                     : 'bg-emerald-950/60 border-emerald-700 text-emerald-100'
                 }`}
               >
-                <div className="font-bold">Hidden Trump</div>
+                <div className="font-bold">Hide Trump</div>
                 <div className="text-xs opacity-80">Next to dealer hides Trump</div>
               </button>
             </div>
@@ -762,7 +762,7 @@ function App() {
           <div className="bg-amber-500/20 border border-amber-400 text-amber-200 text-xs font-bold px-3 py-1 rounded-lg text-center">
             {bavaniyoHolder !== null
               ? `BAVANIYO ACTIVE: Held by Team ${bavaniyoHolder === 0 ? 'A' : 'B'}`
-              : `MINDI COAT ACTIVE: Held by Team ${coatHolder === 0 ? 'A' : 'B'}`}
+              : `Mindi Koat ACTIVE: Held by Team ${coatHolder === 0 ? 'A' : 'B'}`}
           </div>
         )}
       </div>
@@ -817,7 +817,7 @@ function App() {
             <div className="text-emerald-400 text-sm">Waiting for {getPlayerName(turn)} to lead...</div>
           ) : (
             currentHath.map((play, idx) => (
-              <div key={play.card.id} className="card-land flex flex-col items-center gap-1">
+              <div key={play.card.id} className="card-land flex flex-col items-center gap-1" style={{ '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
                 <CardView
                   card={play.card}
                   disabled={true}
@@ -832,14 +832,14 @@ function App() {
           )}
         </div>
 
-        {/* Hidden Trump Choice Modal */}
+        {/* Hide Trump Choice Modal */}
         {awaitingRevealChoice && (
           <div className="mt-4 bg-slate-900/95 border border-amber-400 p-3 rounded-xl flex gap-2">
             <button
               onClick={() => playMode === 'ONLINE' && !roomIsHost ? sendOnlineAction({kind: 'REVEAL'}) : handleRevealTrump(humanSeat)}
               className="px-3 py-1.5 bg-amber-400 text-slate-950 font-bold rounded-lg text-xs"
             >
-              Reveal Hidden Trump
+              Reveal Hide Trump
             </button>
             <button
               onClick={() => {
@@ -864,7 +864,7 @@ function App() {
       <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-3">
         <div className="flex justify-between items-center mb-2 text-xs text-emerald-300">
           <span className="font-bold">Your Hand ({humanHand.length} cards)</span>
-          {playMode === 'ONLINE' ? <button onClick={leaveRoom} className="underline hover:text-white">Leave room</button> : <button onClick={() => setScreen('MENU')} className="underline hover:text-white">Change Mode</button>}
+          {playMode === 'ONLINE' ? <button onClick={leaveRoom} className="underline hover:text-white">Leave room</button> : <button onClick={startOver} className="underline hover:text-white">Start Over</button>}
         </div>
         <div className="flex flex-wrap justify-center gap-1.5">
           {humanHand.map(card => {
@@ -906,7 +906,7 @@ function App() {
               </div>
             </div>
             {playMode !== 'ONLINE' || roomIsHost ? <button
-              onClick={() => startNewRound(roundSummary.nextDealer)}
+              onClick={dealNextRound} disabled={roundTransitionPending}
               className="w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold rounded-xl"
             >Deal Next Round</button> : <p className="text-emerald-200">Waiting for the host to deal the next round.</p>}
           </div>
