@@ -38,7 +38,7 @@ function CardView({ card, onClick, disabled, isWinning, small }) {
 
 function App() {
   const [screen, setScreen] = useState('MENU');
-  const [playerCount, setPlayerCount] = useState(4); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7'); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7'); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7');
+  const [playerCount, setPlayerCount] = useState(4); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7');
   const [trumpMode, setTrumpMode] = useState('KAIPE'); // 'KAIPE' | 'HIDDEN'
 
   // Persistent multi-round match state
@@ -360,7 +360,7 @@ function App() {
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
               Players (solo practice: you + AI bots)
             </label>
-            <input aria-label="Player names, comma separated by seat" value={playerNamesText} onChange={event => setPlayerNamesText(event.target.value)} placeholder="Enter names in seat order, separated by commas" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" /><input aria-label="Player names, comma separated by seat" value={playerNamesText} onChange={event => setPlayerNamesText(event.target.value)} placeholder="Enter names in seat order, separated by commas" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" /><div className="grid grid-cols-3 gap-2">
+            <input aria-label="Player names, comma separated by seat" value={playerNamesText} onChange={event => setPlayerNamesText(event.target.value)} placeholder="Enter names in seat order, separated by commas" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" /><div className="grid grid-cols-3 gap-2">
               {[4, 6, 8].map(num => (
                 <button
                   key={num}
