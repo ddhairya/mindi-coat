@@ -759,8 +759,8 @@ function App() {
         <div className="flex items-center justify-between text-xs sm:text-sm">
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-amber-300">Team A (You):</span>{' '}
-            <span className="font-extrabold">{teamMindis[0]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths<div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team A collected 10s">{(teamMindiSuits[0] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[0] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
+            
+            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team A collected 10s">{(teamMindiSuits[0] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[0] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
           </div>
 
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700 text-center">
@@ -780,8 +780,8 @@ function App() {
 
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-sky-300">Team B:</span>{' '}
-            <span className="font-extrabold">{teamMindis[1]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths<div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team B collected 10s">{(teamMindiSuits[1] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[1] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
+            
+            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team B collected 10s">{(teamMindiSuits[1] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[1] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
           </div>
         </div>
 
