@@ -63,6 +63,127 @@ function App() {
   const [playerHaths, setPlayerHaths] = useState([]);
   const [roundSummary, setRoundSummary] = useState(null);
   const [statusMsg, setStatusMsg] = useState('');
+  const [playMode, setPlayMode] = useState('SOLO');
+  const [roomInput, setRoomInput] = useState('');
+  const [roomCode, setRoomCode] = useState('');
+  const [onlineUid, setOnlineUid] = useState(null);
+  const [onlineSeat, setOnlineSeat] = useState(0);
+  const [onlinePlayers, setOnlinePlayers] = useState({});
+  const [onlineError, setOnlineError] = useState('');
+  const [roomIsHost, setRoomIsHost] = useState(false);
+
+  useEffect(() => {
+    if (!window.mindiAuth) return;
+    const unsubscribe = window.mindiAuth.onAuthStateChanged(user => setOnlineUid(user?.uid || null));
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!roomCode || !window.mindiDatabase) return;
+    const roomRef = window.mindiDatabase.ref(`rooms/${roomCode}`);
+    const onRoom = snapshot => {
+      const room = snapshot.val();
+      if (!room) { setOnlineError('This room has closed.'); setRoomCode(''); return; }
+      const players = room.players || {};
+      setOnlinePlayers(players);
+      const me = Object.entries(players).find(([, player]) => player.uid === onlineUid);
+      if (me) setOnlineSeat(Number(me[1].seat));
+      setRoomIsHost(room.hostUid === onlineUid);
+      if (room.settings) {
+        setPlayerCount(room.settings.playerCount || 4);
+        setTrumpMode(room.settings.trumpMode || 'KAIPE');
+        setPlayerNamesText(Array.from({length: room.settings.playerCount || 4}, (_, seat) =>
+          Object.values(players).find(player => Number(player.seat) === seat)?.name || `Seat ${seat + 1}`
+        ).join(', '));
+      }
+      if (room.game && room.hostUid !== onlineUid) {
+        const game = room.game;
+        setHands(game.hands || []); setTurn(game.turn ?? 0); setCurrentHath(game.currentHath || []);
+        setTrumpSuit(game.trumpSuit || null); setHiddenCard(game.hiddenCard || null);
+        setTrumpHiderSeat(game.trumpHiderSeat ?? null); setAwaitingHidePick(!!game.awaitingHidePick);
+        setAwaitingRevealChoice(!!game.awaitingRevealChoice); setMustPlayTrump(!!game.mustPlayTrump);
+        setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]);
+        setPlayerHaths(game.playerHaths || []); setDealer(game.dealer || 0);
+        setCoatHolder(game.coatHolder ?? null); setBavaniyoHolder(game.bavaniyoHolder ?? null);
+        setRoundSummary(game.roundSummary || null); setStatusMsg(game.statusMsg || '');
+        if (game.screen) setScreen(game.screen);
+      }
+    };
+    roomRef.on('value', onRoom);
+    return () => roomRef.off('value', onRoom);
+  }, [roomCode, onlineUid]);
+
+  useEffect(() => {
+    if (!roomCode || !roomIsHost || !window.mindiDatabase || screen === 'MENU') return;
+    const game = {screen, hands, turn, currentHath, trumpSuit, hiddenCard, trumpHiderSeat,
+      awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths,
+      playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg};
+    window.mindiDatabase.ref(`rooms/${roomCode}/game`).set(game);
+  }, [roomCode, roomIsHost, screen, hands, turn, currentHath, trumpSuit, hiddenCard,
+    trumpHiderSeat, awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis,
+    teamHaths, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
+
+  useEffect(() => {
+    if (!roomCode || !roomIsHost || !onlineUid || !window.mindiDatabase) return;
+    const actionsRef = window.mindiDatabase.ref(`rooms/${roomCode}/actions`);
+    const onAction = snapshot => {
+      const action = snapshot.val();
+      if (!action || action.actorUid === onlineUid) return;
+      const player = onlinePlayers[action.actorUid];
+      if (!player || Number(player.seat) !== turn) return;
+      if (action.kind === 'PLAY_CARD' && action.cardId) {
+        const card = (hands[player.seat] || []).find(item => item.id === action.cardId);
+        if (card) playCardToTable(player.seat, card);
+      } else if (action.kind === 'HIDE_CARD' && awaitingHidePick && Number(player.seat) === trumpHiderSeat) {
+        const card = (hands[player.seat] || []).find(item => item.id === action.cardId);
+        if (card) handleSelectHiddenTrump(card, player.seat);
+      } else if (action.kind === 'REVEAL') {
+        handleRevealTrump(player.seat);
+      } else if (action.kind === 'SKIP_REVEAL') {
+        setAwaitingRevealChoice(false); setStatusMsg(`${getPlayerName(player.seat)} skipped revealing Trump.`);
+      }
+      snapshot.ref.remove();
+    };
+    actionsRef.on('child_added', onAction);
+    return () => actionsRef.off('child_added', onAction);
+  }, [roomCode, roomIsHost, onlineUid, onlinePlayers, turn, hands, awaitingHidePick, trumpHiderSeat]);
+
+  const sendOnlineAction = (action) => {
+    if (!roomCode || roomIsHost || !window.mindiDatabase) return false;
+    window.mindiDatabase.ref(`rooms/${roomCode}/actions`).push({ ...action, actorUid: onlineUid });
+    return true;
+  };
+
+  const connectRoom = async (makeRoom) => {
+    setOnlineError('');
+    try {
+      if (!window.mindiAuth || !window.mindiDatabase) throw new Error('Firebase did not load. Refresh the page and try again.');
+      const credential = onlineUid ? {user: {uid: onlineUid}} : await window.mindiAuth.signInAnonymously();
+      const uid = credential.user.uid;
+      const code = makeRoom ? Math.random().toString(36).slice(2, 7).toUpperCase() : roomInput.trim().toUpperCase();
+      if (!code) throw new Error('Enter a room code to join.');
+      const roomRef = window.mindiDatabase.ref(`rooms/${code}`);
+      if (makeRoom) {
+        const names = playerNamesText.split(',').map(name => name.trim()).filter(Boolean);
+        await roomRef.set({hostUid: uid, status: 'lobby', settings: {playerCount, trumpMode},
+          players: {[uid]: {uid, seat: 0, name: names[0] || 'Player 1', joinedAt: Date.now()}}});
+      } else {
+        const snapshot = await roomRef.get();
+        const room = snapshot.val();
+        if (!room) throw new Error('Room not found. Check the code and try again.');
+        const players = room.players || {};
+        const already = Object.values(players).find(player => player.uid === uid);
+        if (!already) {
+          const used = Object.values(players).map(player => Number(player.seat));
+          const seat = Array.from({length: room.settings?.playerCount || 4}, (_, index) => index).find(index => !used.includes(index));
+          if (seat === undefined) throw new Error('This room is full.');
+          const name = playerNamesText.split(',')[0]?.trim() || `Player ${seat + 1}`;
+          await roomRef.child(`players/${uid}`).set({uid, seat, name, joinedAt: Date.now()});
+        }
+      }
+      setPlayMode('ONLINE'); setRoomCode(code); setScreen('LOBBY');
+    } catch (error) { setOnlineError(error.message || 'Could not connect to Firebase.'); }
+  };
 
   const getPlayerName = (seat) => {
     if (seat === 0) return `${playerNamesText.split(',')[0]?.trim() || 'You'} (Team A)`;
@@ -93,6 +214,10 @@ function App() {
         setAwaitingHidePick(true);
         setTurn(0);
         setStatusMsg('You sit next to the dealer! Tap 1 card from your hand to hide as Trump.');
+      } else if (playMode === 'ONLINE' && Object.values(onlinePlayers).some(player => Number(player.seat) === hider)) {
+        setAwaitingHidePick(true);
+        setTurn(hider);
+        setStatusMsg(`${getPlayerName(hider)} must hide one card as Trump.`);
       } else {
         // Bot hides a card from its longest/strongest suit
         const botHand = dealtHands[hider];
@@ -114,9 +239,9 @@ function App() {
     setScreen('PLAY');
   };
 
-  const handleSelectHiddenTrump = (card) => {
+  const handleSelectHiddenTrump = (card, seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
     const updatedHands = hands.map((h, idx) =>
-      idx === 0 ? h.filter(c => c.id !== card.id) : h
+      idx === seat ? h.filter(c => c.id !== card.id) : h
     );
     setHands(updatedHands);
     setHiddenCard(card);
@@ -294,7 +419,10 @@ function App() {
       isShortSuited &&
       turn !== trumpHiderSeat;
 
-    if (turn === 0) {
+    const occupiedSeat = playMode === 'ONLINE' && Object.values(onlinePlayers).some(player => Number(player.seat) === turn);
+    const localTurn = playMode === 'SOLO' ? turn === 0 : occupiedSeat;
+    if (localTurn) {
+      if (playMode === 'ONLINE' && roomIsHost && turn !== 0) return;
       if (canAskReveal && !awaitingRevealChoice) {
         setAwaitingRevealChoice(true);
         setStatusMsg('You have no cards of the led suit! Reveal the hidden Trump or skip?');
@@ -326,26 +454,48 @@ function App() {
     }, 650);
 
     return () => clearTimeout(timer);
-  }, [turn, screen, currentHath, hands, trumpSuit, hiddenCard, trumpMode, trumpHiderSeat, playerCount, awaitingHidePick, roundSummary]);
+  }, [turn, screen, currentHath, hands, trumpSuit, hiddenCard, trumpMode, trumpHiderSeat, playerCount, awaitingHidePick, roundSummary, playMode, onlinePlayers, roomIsHost]);
 
-  const handleRevealTrump = () => {
+  const handleRevealTrump = (seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
     setTrumpSuit(hiddenCard.suit);
     setHands(prev =>
       prev.map((h, idx) => (idx === trumpHiderSeat ? [...h, hiddenCard] : h))
     );
-    setMustPlayTrump((hands[0] || []).some(card => card.suit === hiddenCard.suit));
+    setMustPlayTrump((hands[seat] || []).some(card => card.suit === hiddenCard.suit));
     setAwaitingRevealChoice(false);
     setStatusMsg(`Hidden Trump revealed: ${hiddenCard.label}${hiddenCard.symbol}! Play a card.`);
   };
 
   const provisionalWinner = getProvisionalHathWinner(currentHath, trumpSuit);
-  const humanHand = hands[0] || [];
+  const humanSeat = playMode === 'ONLINE' ? onlineSeat : 0;
+  const humanHand = hands[humanSeat] || [];
   const legalHumanCards = awaitingHidePick
     ? humanHand
     : mustPlayTrump
     ? humanHand.filter(card => card.suit === trumpSuit)
     : getLegalCards(humanHand, currentHath);
   const trumpObj = GAME_SUITS.find(s => s.id === trumpSuit);
+
+  if (screen === 'LOBBY') {
+    const roomPlayers = Object.values(onlinePlayers).sort((a, b) => Number(a.seat) - Number(b.seat));
+    return <div className="max-w-md mx-auto p-6 min-h-screen flex flex-col justify-center gap-4">
+      <div className="bg-emerald-900 border border-emerald-700 rounded-2xl p-5 space-y-4 text-center">
+        <h1 className="text-3xl font-extrabold text-amber-300">Online room</h1>
+        <p className="text-emerald-200">Share this code with the other players:</p>
+        <div className="text-4xl font-black tracking-[0.25em] text-white">{roomCode}</div>
+        <div className="text-left space-y-2">{Array.from({length: playerCount}, (_, seat) => {
+          const player = roomPlayers.find(item => Number(item.seat) === seat);
+          return <div key={seat} className="rounded-lg bg-emerald-950 p-2">Seat {seat + 1}: {player ? `${player.name}${player.uid === onlineUid ? ' (you)' : ''}` : 'Waiting...'}</div>;
+        })}</div>
+        {roomIsHost ? <button disabled={roomPlayers.length !== playerCount} onClick={() => {
+          window.mindiDatabase.ref(`rooms/${roomCode}/status`).set('playing');
+          setDealer(0); setCoatHolder(null); setBavaniyoHolder(null); startNewRound(0, playerCount, trumpMode);
+        }} className="w-full rounded-xl bg-amber-400 p-3 font-bold text-slate-950 disabled:opacity-40">Start with all seats filled</button>
+          : <p className="text-sm text-emerald-300">Waiting for the room host to start.</p>}
+        <button onClick={() => { setRoomCode(''); setScreen('MENU'); setPlayMode('SOLO'); }} className="text-sm underline">Leave room</button>
+      </div>
+    </div>;
+  }
 
   if (screen === 'MENU') {
     return (
@@ -356,6 +506,10 @@ function App() {
         </div>
 
         <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-5 space-y-5 shadow-xl">
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => setPlayMode('SOLO')} className={`p-2 rounded-lg font-bold ${playMode === 'SOLO' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-950 text-white'}`}>Solo vs bots</button>
+            <button onClick={() => setPlayMode('ONLINE')} className={`p-2 rounded-lg font-bold ${playMode === 'ONLINE' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-950 text-white'}`}>Online room</button>
+          </div>
           <div>
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
               Players (solo practice: you + AI bots)
@@ -412,7 +566,12 @@ function App() {
             </div>
           </div>
 
-          <button
+          {playMode === 'ONLINE' ? <div className="space-y-2">
+            <button onClick={() => connectRoom(true)} className="w-full py-3 bg-amber-400 text-slate-950 font-extrabold rounded-xl">Create online room</button>
+            <div className="flex gap-2"><input value={roomInput} onChange={event => setRoomInput(event.target.value.toUpperCase())} placeholder="Room code" className="min-w-0 flex-1 rounded-lg bg-emerald-950 px-3 py-2" /><button onClick={() => connectRoom(false)} className="rounded-lg bg-emerald-700 px-4 font-bold">Join</button></div>
+            {onlineError && <p role="alert" className="text-sm text-rose-300">{onlineError}</p>}
+            {!onlineUid && <p className="text-xs text-emerald-300">Connecting to Firebase sign-in…</p>}
+          </div> : <button
             onClick={() => {
               setDealer(0);
               setCoatHolder(null);
@@ -422,7 +581,7 @@ function App() {
             className="w-full py-3.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold rounded-xl text-lg shadow-lg transition"
           >
             Start Match
-          </button>
+          </button>}
         </div>
       </div>
     );
@@ -540,13 +699,14 @@ function App() {
         {awaitingRevealChoice && (
           <div className="mt-4 bg-slate-900/95 border border-amber-400 p-3 rounded-xl flex gap-2">
             <button
-              onClick={handleRevealTrump}
+              onClick={() => playMode === 'ONLINE' && !roomIsHost ? sendOnlineAction({kind: 'REVEAL'}) : handleRevealTrump(humanSeat)}
               className="px-3 py-1.5 bg-amber-400 text-slate-950 font-bold rounded-lg text-xs"
             >
               Reveal Hidden Trump
             </button>
             <button
               onClick={() => {
+                if (playMode === 'ONLINE' && !roomIsHost) { sendOnlineAction({kind: 'SKIP_REVEAL'}); return; }
                 setAwaitingRevealChoice(false);
                 setStatusMsg('Skipped reveal. Play any off-suit card.');
               }}
@@ -575,7 +735,7 @@ function App() {
           {humanHand.map(card => {
             const isLegal = legalHumanCards.some(c => c.id === card.id);
             const canClick =
-              (awaitingHidePick || (turn === 0 && !awaitingRevealChoice && currentHath.length < playerCount)) &&
+              ((awaitingHidePick && (playMode === 'SOLO' ? turn === 0 : turn === humanSeat)) || (turn === humanSeat && !awaitingRevealChoice && currentHath.length < playerCount)) &&
               isLegal;
 
             return (
@@ -584,8 +744,11 @@ function App() {
                 card={card}
                 disabled={!canClick}
                 onClick={() => {
-                  if (awaitingHidePick) handleSelectHiddenTrump(card);
-                  else playCardToTable(0, card);
+                  if (awaitingHidePick) {
+                    if (playMode === 'ONLINE' && !roomIsHost) sendOnlineAction({kind: 'HIDE_CARD', cardId: card.id});
+                    else handleSelectHiddenTrump(card, humanSeat);
+                  } else if (playMode === 'ONLINE' && !roomIsHost) sendOnlineAction({kind: 'PLAY_CARD', cardId: card.id});
+                  else playCardToTable(humanSeat, card);
                 }}
               />
             );
@@ -605,12 +768,10 @@ function App() {
                 Next Dealer (Loser Penalty): <strong>{getPlayerName(roundSummary.nextDealer)}</strong>
               </div>
             </div>
-            <button
+            {playMode !== 'ONLINE' || roomIsHost ? <button
               onClick={() => startNewRound(roundSummary.nextDealer)}
               className="w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold rounded-xl"
-            >
-              Deal Next Round
-            </button>
+            >Deal Next Round</button> : <p className="text-emerald-200">Waiting for the host to deal the next round.</p>}
           </div>
         </div>
       )}
