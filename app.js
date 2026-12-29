@@ -365,7 +365,7 @@ function App() {
     setScreen('PLAY');
   };
 
-  const startOver = () => { if (!window.confirm('Start over? This resets the current match and starts a new round with the same mode and settings.')) return; setDealer(0); setCoatHolder(null); setBavaniyoHolder(null); startNewRound(0, playerCount, trumpMode); }; const dealNextRound = () => { if (roundTransitionPending || !roundSummary) return; setRoundTransitionPending(true); setTimeout(() => { startNewRound(roundSummary.nextDealer); setRoundTransitionPending(false); }, ROUND_START_DELAY_MS); }; const handleSelectHiddenTrump = (card, seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
+  const startOver = () => { if (!window.confirm('Return to the main menu? Your current match will end.')) return; setScreen('MENU'); setRoundSummary(null); setRoundTransitionPending(false); setAwaitingHidePick(false); setAwaitingRevealChoice(false); setIsCardLanding(false); }; const dealNextRound = () => { if (roundTransitionPending || !roundSummary) return; setRoundTransitionPending(true); setTimeout(() => { startNewRound(roundSummary.nextDealer); setRoundTransitionPending(false); }, ROUND_START_DELAY_MS); }; const handleSelectHiddenTrump = (card, seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
     const updatedHands = hands.map((h, idx) =>
       idx === seat ? h.filter(c => c.id !== card.id) : h
     );
