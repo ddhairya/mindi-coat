@@ -1,6 +1,6 @@
 const { useState, useEffect } = React;
 const {
-  SUITS,
+  SUITS: GAME_SUITS,
   createDeck,
   dealCards,
   getLegalCards,
@@ -345,7 +345,7 @@ function App() {
     : mustPlayTrump
     ? humanHand.filter(card => card.suit === trumpSuit)
     : getLegalCards(humanHand, currentHath);
-  const trumpObj = SUITS.find(s => s.id === trumpSuit);
+  const trumpObj = GAME_SUITS.find(s => s.id === trumpSuit);
 
   if (screen === 'MENU') {
     return (
