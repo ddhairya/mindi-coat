@@ -8,7 +8,7 @@ const {
   chooseBotCard
 } = window.GameEngine; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500;
 
-function CardView({ card, onClick, disabled, isWinning, small }) {
+function CourtPortrait({rank,small}){const k=rank==='K',q=rank==='Q';return <svg viewBox="0 0 40 44" className={small?'w-5 h-6':'w-7 h-8 sm:w-8 sm:h-9'}><rect x="2" y="2" width="36" height="40" rx="8" fill={q?'#fce7f3':k?'#dbeafe':'#d1fae5'} stroke="#475569"/><path d="M8 40c1-8 5-11 12-11s11 3 12 11" fill={q?'#be185d':k?'#1d4ed8':'#047857'}/><ellipse cx="20" cy="22" rx="9" ry="11" fill="#f4c7a1"/><path d={q||k?'M11 11 9 5l6 4 5-6 5 6 6-4-2 7z':'M11 12 10 7l7 2 5-5 7 6z'} fill={q||k?'#fbbf24':'#38bdf8'} stroke="#92400e"/><circle cx="17" cy="21" r="1"/><circle cx="23" cy="21" r="1"/><path d="M17 27q3 3 6 0" fill="none" stroke="#7c2d12" strokeWidth="1.5"/></svg>}function CardView({ card, onClick, disabled, isWinning, small }) {
   if (!card) return null;
   return (
     <button
@@ -24,7 +24,7 @@ function CardView({ card, onClick, disabled, isWinning, small }) {
       <div className={`font-bold leading-none ${card.color}`}>
         {card.label}{card.symbol}
       </div>
-      <div className={`text-lg sm:text-xl self-center ${card.color}`}>
+      {['J', 'Q', 'K'].includes(card.label) && <CourtPortrait rank={card.label} small={small} />}<div className={`text-lg sm:text-xl self-center ${card.color}`}>
         {card.symbol}
       </div>
       {card.isMindi && (
@@ -107,7 +107,7 @@ function App() {
 
   // Scores
   const [teamMindis, setTeamMindis] = useState([0, 0]);
-  const [teamHaths, setTeamHaths] = useState([0, 0]);
+  const [teamHaths, setTeamHaths] = useState([0, 0]); const [teamSuitCounts, setTeamSuitCounts] = useState([{}, {}]);
   const [playerHaths, setPlayerHaths] = useState([]);
   const [roundSummary, setRoundSummary] = useState(null); const [roundTransitionPending, setRoundTransitionPending] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -170,7 +170,7 @@ function App() {
         setTrumpSuit(game.trumpSuit || null);
         setTrumpHiderSeat(game.trumpHiderSeat ?? null); setAwaitingHidePick(!!game.awaitingHidePick);
         setAwaitingRevealChoice(!!game.awaitingRevealChoice); setMustPlayTrump(!!game.mustPlayTrump);
-        setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]);
+        setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]); setTeamSuitCounts(game.teamSuitCounts || [{}, {}]);
         setPlayerHaths(game.playerHaths || []); setDealer(game.dealer || 0);
         setCoatHolder(game.coatHolder ?? null); setBavaniyoHolder(game.bavaniyoHolder ?? null);
         setRoundSummary(game.roundSummary || null); setStatusMsg(game.statusMsg || '');
@@ -214,12 +214,12 @@ function App() {
   useEffect(() => {
     if (!roomCode || !roomIsHost || !window.mindiDatabase || screen === 'MENU') return;
     const game = {screen, handCounts: hands.map(hand => hand.length), turn, currentHath, trumpSuit, trumpHiderSeat,
-      awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths,
+      awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths, teamSuitCounts,
       playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg};
     window.mindiDatabase.ref(`rooms/${roomCode}/game`).set(game);
   }, [roomCode, roomIsHost, screen, hands, turn, currentHath, trumpSuit, hiddenCard,
     trumpHiderSeat, awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis,
-    teamHaths, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
+    teamHaths, teamSuitCounts, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
 
   useEffect(() => {
     if (!roomCode || !roomIsHost || !window.mindiDatabase) return;
@@ -327,7 +327,7 @@ function App() {
     setTrumpSuit(null);
     setHiddenCard(null);
     setTeamMindis([0, 0]);
-    setTeamHaths([0, 0]);
+    setTeamHaths([0, 0]); setTeamSuitCounts([{}, {}]);
     setPlayerHaths(Array(count).fill(0));
     setRoundSummary(null); setRoundTransitionPending(false);
     setAwaitingRevealChoice(false);
@@ -430,13 +430,13 @@ function App() {
     nextTeamMindis[winningTeam] += mindisEarned;
 
     const nextTeamHaths = [...teamHaths];
-    nextTeamHaths[winningTeam] += 1;
+    nextTeamHaths[winningTeam] += 1; const nextTeamSuitCounts = teamSuitCounts.map(counts => ({...counts})); completedHath.forEach(({card}) => { nextTeamSuitCounts[winningTeam][card.suit] = (nextTeamSuitCounts[winningTeam][card.suit] || 0) + 1; });
 
     const nextPlayerHaths = [...playerHaths];
     nextPlayerHaths[winnerSeat] += 1;
 
     setTeamMindis(nextTeamMindis);
-    setTeamHaths(nextTeamHaths);
+    setTeamHaths(nextTeamHaths); setTeamSuitCounts(nextTeamSuitCounts);
     setPlayerHaths(nextPlayerHaths);
     setCurrentHath([]);
 
@@ -732,7 +732,7 @@ function App() {
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-amber-300">Team A (You):</span>{' '}
             <span className="font-extrabold">{teamMindis[0]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths
+            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{GAME_SUITS.map(suit => <span key={suit.id} className={suit.id === 'HEARTS' || suit.id === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{suit.symbol} {((teamSuitCounts[0] || {})[suit.id] || 0)}</span>)}</div>
           </div>
 
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700 text-center">
@@ -753,7 +753,7 @@ function App() {
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-sky-300">Team B:</span>{' '}
             <span className="font-extrabold">{teamMindis[1]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths
+            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{GAME_SUITS.map(suit => <span key={suit.id} className={suit.id === 'HEARTS' || suit.id === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{suit.symbol} {((teamSuitCounts[1] || {})[suit.id] || 0)}</span>)}</div>
           </div>
         </div>
 
