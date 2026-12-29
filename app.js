@@ -461,8 +461,7 @@ function App() {
     const team0Bavaniyo = finalHaths[0] === totalHaths;
     const team1Bavaniyo = finalHaths[1] === totalHaths;
 
-    if (bavaniyoHolder !== null) {
-      const defendingTeam = 1 - bavaniyoHolder;
+    if (bavaniyoHolder !== null) {      const defendingTeam = 1 - bavaniyoHolder;
       if ((defendingTeam === 0 && team0Bavaniyo) || (defendingTeam === 1 && team1Bavaniyo)) {
         roundWinnerTeam = defendingTeam;
         nextBavaniyo = null;
@@ -761,7 +760,7 @@ function App() {
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-amber-300">Team A (You):</span>{' '}
             <span className="font-extrabold">{teamMindis[0]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{(teamMindiSuits[0] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
+            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths<div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team A collected 10s">{(teamMindiSuits[0] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[0] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
           </div>
 
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700 text-center">
@@ -782,7 +781,7 @@ function App() {
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-sky-300">Team B:</span>{' '}
             <span className="font-extrabold">{teamMindis[1]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{(teamMindiSuits[1] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
+            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths<div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team B collected 10s">{(teamMindiSuits[1] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[1] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
           </div>
         </div>
 
@@ -813,12 +812,12 @@ function App() {
           </div>
         )}
 
-        <div className="absolute inset-0">
+        <div className="absolute left-1/2 top-1/2 h-[220px] w-[220px] -translate-x-1/2 -translate-y-1/2">
           {currentHath.length === 0 ? (
             <div className="text-emerald-400 text-sm">Waiting for {getPlayerName(turn)} to lead...</div>
           ) : (
             currentHath.map((play, idx) => (
-              <div key={play.card.id} className="card-land absolute flex w-16 flex-col items-center gap-1 overflow-hidden" style={{ left: `${50 + 39 * Math.sin(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, top: `${50 - 28 * Math.cos(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, transform: 'translate(-50%, -50%)', '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
+              <div key={play.card.id} className="card-land absolute flex w-16 flex-col items-center gap-1 overflow-hidden" style={{ left: `${50 + 30 * Math.sin(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, top: `${50 - 30 * Math.cos(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, transform: 'translate(-50%, -50%)', '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
                 <CardView
                   card={play.card}
                   disabled={true}
