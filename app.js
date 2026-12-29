@@ -107,7 +107,7 @@ function App() {
 
   // Scores
   const [teamMindis, setTeamMindis] = useState([0, 0]);
-  const [teamHaths, setTeamHaths] = useState([0, 0]); const [teamSuitCounts, setTeamSuitCounts] = useState([{}, {}]);
+  const [teamHaths, setTeamHaths] = useState([0, 0]); const [teamMindiSuits, setTeamMindiSuits] = useState([[], []]);
   const [playerHaths, setPlayerHaths] = useState([]);
   const [roundSummary, setRoundSummary] = useState(null); const [roundTransitionPending, setRoundTransitionPending] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
@@ -170,7 +170,7 @@ function App() {
         setTrumpSuit(game.trumpSuit || null);
         setTrumpHiderSeat(game.trumpHiderSeat ?? null); setAwaitingHidePick(!!game.awaitingHidePick);
         setAwaitingRevealChoice(!!game.awaitingRevealChoice); setMustPlayTrump(!!game.mustPlayTrump);
-        setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]); setTeamSuitCounts(game.teamSuitCounts || [{}, {}]);
+        setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]); setTeamMindiSuits(game.teamMindiSuits || [[], []]);
         setPlayerHaths(game.playerHaths || []); setDealer(game.dealer || 0);
         setCoatHolder(game.coatHolder ?? null); setBavaniyoHolder(game.bavaniyoHolder ?? null);
         setRoundSummary(game.roundSummary || null); setStatusMsg(game.statusMsg || '');
@@ -214,12 +214,12 @@ function App() {
   useEffect(() => {
     if (!roomCode || !roomIsHost || !window.mindiDatabase || screen === 'MENU') return;
     const game = {screen, handCounts: hands.map(hand => hand.length), turn, currentHath, trumpSuit, trumpHiderSeat,
-      awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths, teamSuitCounts,
+      awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths, teamMindiSuits,
       playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg};
     window.mindiDatabase.ref(`rooms/${roomCode}/game`).set(game);
   }, [roomCode, roomIsHost, screen, hands, turn, currentHath, trumpSuit, hiddenCard,
     trumpHiderSeat, awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis,
-    teamHaths, teamSuitCounts, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
+    teamHaths, teamMindiSuits, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
 
   useEffect(() => {
     if (!roomCode || !roomIsHost || !window.mindiDatabase) return;
@@ -327,7 +327,7 @@ function App() {
     setTrumpSuit(null);
     setHiddenCard(null);
     setTeamMindis([0, 0]);
-    setTeamHaths([0, 0]); setTeamSuitCounts([{}, {}]);
+    setTeamHaths([0, 0]); setTeamMindiSuits([[], []]);
     setPlayerHaths(Array(count).fill(0));
     setRoundSummary(null); setRoundTransitionPending(false);
     setAwaitingRevealChoice(false);
@@ -430,13 +430,13 @@ function App() {
     nextTeamMindis[winningTeam] += mindisEarned;
 
     const nextTeamHaths = [...teamHaths];
-    nextTeamHaths[winningTeam] += 1; const nextTeamSuitCounts = teamSuitCounts.map(counts => ({...counts})); completedHath.forEach(({card}) => { nextTeamSuitCounts[winningTeam][card.suit] = (nextTeamSuitCounts[winningTeam][card.suit] || 0) + 1; });
+    nextTeamHaths[winningTeam] += 1; const nextteamMindiSuits = teamMindiSuits.map(suits => [...suits]); completedHath.filter(play => play.card.isMindi).forEach(({card}) => nextteamMindiSuits[winningTeam].push(card.suit));
 
     const nextPlayerHaths = [...playerHaths];
     nextPlayerHaths[winnerSeat] += 1;
 
     setTeamMindis(nextTeamMindis);
-    setTeamHaths(nextTeamHaths); setTeamSuitCounts(nextTeamSuitCounts);
+    setTeamHaths(nextTeamHaths); setTeamMindiSuits(nextteamMindiSuits);
     setPlayerHaths(nextPlayerHaths);
     setCurrentHath([]);
 
@@ -732,7 +732,7 @@ function App() {
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-amber-300">Team A (You):</span>{' '}
             <span className="font-extrabold">{teamMindis[0]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{GAME_SUITS.map(suit => <span key={suit.id} className={suit.id === 'HEARTS' || suit.id === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{suit.symbol} {((teamSuitCounts[0] || {})[suit.id] || 0)}</span>)}</div>
+            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{(teamMindiSuits[0] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
           </div>
 
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700 text-center">
@@ -753,7 +753,7 @@ function App() {
           <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
             <span className="font-bold text-sky-300">Team B:</span>{' '}
             <span className="font-extrabold">{teamMindis[1]}</span> Mindis |{' '}
-            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{GAME_SUITS.map(suit => <span key={suit.id} className={suit.id === 'HEARTS' || suit.id === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{suit.symbol} {((teamSuitCounts[1] || {})[suit.id] || 0)}</span>)}</div>
+            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths<div className="mt-1 flex justify-center gap-2 text-[10px]">{(teamMindiSuits[1] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
           </div>
         </div>
 
