@@ -1,4 +1,4 @@
-const { useState, useEffect } = React;
+const { useState, useEffect, useRef } = React;
 const {
   SUITS: GAME_SUITS,
   createDeck,
@@ -36,7 +36,53 @@ function CardView({ card, onClick, disabled, isWinning, small }) {
   );
 }
 
+function playCardSound() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    const context = playCardSound.context || (playCardSound.context = new AudioContextClass());
+    if (context.state === 'suspended') context.resume();
+
+    const duration = 0.045;
+    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * duration), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < samples.length; index += 1) {
+      const fade = 1 - index / samples.length;
+      samples[index] = (Math.random() * 2 - 1) * fade * fade;
+    }
+
+    const noise = context.createBufferSource();
+    const filter = context.createBiquadFilter();
+    const noiseGain = context.createGain();
+    noise.buffer = buffer;
+    filter.type = 'lowpass';
+    filter.frequency.value = 1400;
+    noiseGain.gain.setValueAtTime(0.0001, context.currentTime);
+    noiseGain.gain.exponentialRampToValueAtTime(0.055, context.currentTime + 0.004);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + duration);
+    noise.connect(filter).connect(noiseGain).connect(context.destination);
+    noise.start();
+    noise.stop(context.currentTime + duration);
+
+    const tone = context.createOscillator();
+    const toneGain = context.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(190, context.currentTime);
+    tone.frequency.exponentialRampToValueAtTime(115, context.currentTime + 0.055);
+    toneGain.gain.setValueAtTime(0.0001, context.currentTime);
+    toneGain.gain.exponentialRampToValueAtTime(0.035, context.currentTime + 0.003);
+    toneGain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.06);
+    tone.connect(toneGain).connect(context.destination);
+    tone.start();
+    tone.stop(context.currentTime + 0.065);
+  } catch (error) {
+    // Audio is optional; card play should still work if the browser blocks sound.
+  }
+}
+
 function App() {
+  const lastSoundedCardRef = useRef('');
   const [screen, setScreen] = useState('MENU');
   const [playerCount, setPlayerCount] = useState(4); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7');
   const [trumpMode, setTrumpMode] = useState('KAIPE'); // 'KAIPE' | 'HIDDEN'
@@ -48,8 +94,10 @@ function App() {
 
   // Round state
   const [hands, setHands] = useState([]);
+  const [handCounts, setHandCounts] = useState([]);
   const [turn, setTurn] = useState(0);
   const [currentHath, setCurrentHath] = useState([]);
+  const [isCardLanding, setIsCardLanding] = useState(false);
   const [trumpSuit, setTrumpSuit] = useState(null);
   const [hiddenCard, setHiddenCard] = useState(null);
   const [trumpHiderSeat, setTrumpHiderSeat] = useState(null);
@@ -73,6 +121,19 @@ function App() {
   const [roomIsHost, setRoomIsHost] = useState(false);
 
   useEffect(() => {
+    const lastPlay = currentHath[currentHath.length - 1];
+    if (!lastPlay) {
+      lastSoundedCardRef.current = '';
+      return;
+    }
+
+    if (lastSoundedCardRef.current !== lastPlay.card.id) {
+      lastSoundedCardRef.current = lastPlay.card.id;
+      playCardSound();
+    }
+  }, [currentHath]);
+
+  useEffect(() => {
     if (!window.mindiAuth) return;
     const unsubscribe = window.mindiAuth.onAuthStateChanged(user => setOnlineUid(user?.uid || null));
     return unsubscribe;
@@ -81,9 +142,11 @@ function App() {
   useEffect(() => {
     if (!roomCode || !window.mindiDatabase) return;
     const roomRef = window.mindiDatabase.ref(`rooms/${roomCode}`);
-    const onRoom = snapshot => {
-      const room = snapshot.val();
-      if (!room) { setOnlineError('This room has closed.'); setRoomCode(''); return; }
+    const room = {};
+    const onRoomValue = key => snapshot => {
+      room[key] = snapshot.val();
+      if (room.status === 'closed') { setOnlineError('This room has closed.'); setRoomCode(''); setScreen('MENU'); return; }
+      if (!room.hostUid || !room.players) return;
       const players = room.players || {};
       setOnlinePlayers(players);
       const me = Object.entries(players).find(([, player]) => player.uid === onlineUid);
@@ -96,10 +159,15 @@ function App() {
           Object.values(players).find(player => Number(player.seat) === seat)?.name || `Seat ${seat + 1}`
         ).join(', '));
       }
-      if (room.game && room.hostUid !== onlineUid) {
+      if (room.game) {
         const game = room.game;
-        setHands(game.hands || []); setTurn(game.turn ?? 0); setCurrentHath(game.currentHath || []);
-        setTrumpSuit(game.trumpSuit || null); setHiddenCard(game.hiddenCard || null);
+        setHandCounts(game.handCounts || []);
+        if (room.hostUid !== onlineUid) {
+          setHands(prev => Array.from({length: room.settings?.playerCount || playerCount}, (_, index) => prev[index] || []));
+          setHiddenCard(null);
+        }
+        setTurn(game.turn ?? 0); setCurrentHath(game.currentHath || []);
+        setTrumpSuit(game.trumpSuit || null);
         setTrumpHiderSeat(game.trumpHiderSeat ?? null); setAwaitingHidePick(!!game.awaitingHidePick);
         setAwaitingRevealChoice(!!game.awaitingRevealChoice); setMustPlayTrump(!!game.mustPlayTrump);
         setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]);
@@ -109,13 +177,43 @@ function App() {
         if (game.screen) setScreen(game.screen);
       }
     };
-    roomRef.on('value', onRoom);
-    return () => roomRef.off('value', onRoom);
+    const keys = ['hostUid', 'status', 'settings', 'players', 'game'];
+    const listeners = keys.map(key => ({ key, callback: onRoomValue(key) }));
+    listeners.forEach(({key, callback}) => roomRef.child(key).on('value', callback));
+    return () => listeners.forEach(({key, callback}) => roomRef.child(key).off('value', callback));
   }, [roomCode, onlineUid]);
 
   useEffect(() => {
+    if (!roomCode || !onlineUid || !Object.values(onlinePlayers).some(player => player.uid === onlineUid) || !window.mindiDatabase) return;
+    const handRef = window.mindiDatabase.ref(`rooms/${roomCode}/privateHands/${onlineSeat}`);
+    const onHand = snapshot => {
+      const privateHand = snapshot.val() || [];
+      setHands(previous => {
+        const next = Array.from({length: playerCount}, (_, index) => previous[index] || []);
+        next[onlineSeat] = privateHand;
+        return JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
+      });
+    };
+    handRef.on('value', onHand);
+    return () => handRef.off('value', onHand);
+  }, [roomCode, onlineUid, onlineSeat, playerCount, onlinePlayers]);
+
+  useEffect(() => {
+    if (!roomCode || !roomIsHost || !window.mindiDatabase) return;
+    const privateRef = window.mindiDatabase.ref(`rooms/${roomCode}/privateHands`);
+    const onPrivateHands = snapshot => {
+      const stored = snapshot.val() || {};
+      const nextHands = Array.from({length: playerCount}, (_, index) => stored[index] || []);
+      setHands(previous => JSON.stringify(previous) === JSON.stringify(nextHands) ? previous : nextHands);
+      if (stored._hidden !== undefined) setHiddenCard(stored._hidden || null);
+    };
+    privateRef.on('value', onPrivateHands);
+    return () => privateRef.off('value', onPrivateHands);
+  }, [roomCode, roomIsHost, playerCount]);
+
+  useEffect(() => {
     if (!roomCode || !roomIsHost || !window.mindiDatabase || screen === 'MENU') return;
-    const game = {screen, hands, turn, currentHath, trumpSuit, hiddenCard, trumpHiderSeat,
+    const game = {screen, handCounts: hands.map(hand => hand.length), turn, currentHath, trumpSuit, trumpHiderSeat,
       awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths,
       playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg};
     window.mindiDatabase.ref(`rooms/${roomCode}/game`).set(game);
@@ -124,32 +222,46 @@ function App() {
     teamHaths, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
 
   useEffect(() => {
+    if (!roomCode || !roomIsHost || !window.mindiDatabase) return;
+    const privateHands = Object.fromEntries(hands.map((hand, seat) => [seat, hand]));
+    privateHands._hidden = hiddenCard || null;
+    window.mindiDatabase.ref(`rooms/${roomCode}/privateHands`).set(privateHands);
+  }, [roomCode, roomIsHost, hands, hiddenCard]);
+
+  useEffect(() => {
     if (!roomCode || !roomIsHost || !onlineUid || !window.mindiDatabase) return;
     const actionsRef = window.mindiDatabase.ref(`rooms/${roomCode}/actions`);
     const onAction = snapshot => {
       const action = snapshot.val();
       if (!action || action.actorUid === onlineUid) return;
       const player = onlinePlayers[action.actorUid];
-      if (!player || Number(player.seat) !== turn) return;
+      if (!player || Number(player.seat) !== turn) { snapshot.ref.remove(); return; }
       if (action.kind === 'PLAY_CARD' && action.cardId) {
-        const card = (hands[player.seat] || []).find(item => item.id === action.cardId);
-        if (card) playCardToTable(player.seat, card);
+        const seat = Number(player.seat);
+        const hand = hands[seat] || [];
+        const card = hand.find(item => item.id === action.cardId);
+        const legalCards = mustPlayTrump ? hand.filter(item => item.suit === trumpSuit) : getLegalCards(hand, currentHath);
+        if (card && legalCards.some(item => item.id === card.id)) playCardToTable(seat, card);
       } else if (action.kind === 'HIDE_CARD' && awaitingHidePick && Number(player.seat) === trumpHiderSeat) {
         const card = (hands[player.seat] || []).find(item => item.id === action.cardId);
         if (card) handleSelectHiddenTrump(card, player.seat);
-      } else if (action.kind === 'REVEAL') {
-        handleRevealTrump(player.seat);
-      } else if (action.kind === 'SKIP_REVEAL') {
+      } else if (action.kind === 'REVEAL' && awaitingRevealChoice && trumpMode === 'HIDDEN' && !trumpSuit && Number(player.seat) !== trumpHiderSeat) {
+        handleRevealTrump(Number(player.seat));
+      } else if (action.kind === 'SKIP_REVEAL' && awaitingRevealChoice) {
         setAwaitingRevealChoice(false); setStatusMsg(`${getPlayerName(player.seat)} skipped revealing Trump.`);
       }
       snapshot.ref.remove();
     };
     actionsRef.on('child_added', onAction);
     return () => actionsRef.off('child_added', onAction);
-  }, [roomCode, roomIsHost, onlineUid, onlinePlayers, turn, hands, awaitingHidePick, trumpHiderSeat]);
+  }, [roomCode, roomIsHost, onlineUid, onlinePlayers, turn, hands, currentHath, mustPlayTrump, trumpSuit, trumpMode, awaitingRevealChoice, awaitingHidePick, trumpHiderSeat]);
 
   const sendOnlineAction = (action) => {
     if (!roomCode || roomIsHost || !window.mindiDatabase) return false;
+    if (action.kind === 'PLAY_CARD') {
+      setIsCardLanding(true);
+      setTimeout(() => setIsCardLanding(false), 250);
+    }
     window.mindiDatabase.ref(`rooms/${roomCode}/actions`).push({ ...action, actorUid: onlineUid });
     return true;
   };
@@ -168,9 +280,12 @@ function App() {
         await roomRef.set({hostUid: uid, status: 'lobby', settings: {playerCount, trumpMode},
           players: {[uid]: {uid, seat: 0, name: names[0] || 'Player 1', joinedAt: Date.now()}}});
       } else {
-        const snapshot = await roomRef.get();
-        const room = snapshot.val();
-        if (!room) throw new Error('Room not found. Check the code and try again.');
+        const [statusSnapshot, settingsSnapshot, playersSnapshot] = await Promise.all([
+          roomRef.child('status').get(), roomRef.child('settings').get(), roomRef.child('players').get()
+        ]);
+        const room = { status: statusSnapshot.val(), settings: settingsSnapshot.val(), players: playersSnapshot.val() };
+        if (!room.settings) throw new Error('Room not found. Check the code and try again.');
+        if (room.status === 'closed') throw new Error('This room has closed.');
         const players = room.players || {};
         const already = Object.values(players).find(player => player.uid === uid);
         if (!already) {
@@ -183,6 +298,19 @@ function App() {
       }
       setPlayMode('ONLINE'); setRoomCode(code); setScreen('LOBBY');
     } catch (error) { setOnlineError(error.message || 'Could not connect to Firebase.'); }
+  };
+
+  const leaveRoom = async () => {
+    if (!roomCode || !onlineUid || !window.mindiDatabase) return;
+    const roomRef = window.mindiDatabase.ref(`rooms/${roomCode}`);
+    try {
+      if (roomIsHost) await roomRef.child('status').set('closed');
+      else await roomRef.child(`players/${onlineUid}`).remove();
+    } catch (error) {
+      setOnlineError(`Could not leave the room: ${error.message || 'Firebase error'}`);
+      return;
+    }
+    setRoomCode(''); setOnlinePlayers({}); setRoomIsHost(false); setPlayMode('SOLO'); setScreen('MENU');
   };
 
   const getPlayerName = (seat) => {
@@ -252,6 +380,7 @@ function App() {
   };
 
   const playCardToTable = (seat, card, baseHands = hands) => {
+    if (isCardLanding) return;
     let activeTrump = trumpSuit;
 
     // Cut Trump: first off-suit sets trump immediately
@@ -271,15 +400,23 @@ function App() {
 
     setHands(updatedHands);
     setCurrentHath(nextHath);
+    setIsCardLanding(true);
     setAwaitingRevealChoice(false);
     setMustPlayTrump(false);
 
     if (nextHath.length === playerCount) {
-      // Complete Hath after short pause
-      setTimeout(() => resolveCompletedHath(nextHath, updatedHands, activeTrump), 900);
+      // Let the final card land before collecting the Hath.
+      setTimeout(() => {
+        setIsCardLanding(false);
+        resolveCompletedHath(nextHath, updatedHands, activeTrump);
+      }, 900);
     } else {
       const nextSeat = (seat + 1) % playerCount;
-      setTurn(nextSeat);
+      // A short landing beat keeps the card placement readable without slowing play.
+      setTimeout(() => {
+        setTurn(nextSeat);
+        setIsCardLanding(false);
+      }, 140);
     }
   };
 
@@ -394,7 +531,7 @@ function App() {
 
   // Handle Bot turns & Human Hidden Trump prompt
   useEffect(() => {
-    if (screen !== 'PLAY' || roundSummary || awaitingHidePick) return;
+    if (screen !== 'PLAY' || roundSummary || awaitingHidePick || isCardLanding) return;
     if (currentHath.length === playerCount) return;
 
     const currentHand = hands[turn] || [];
@@ -454,7 +591,7 @@ function App() {
     }, 650);
 
     return () => clearTimeout(timer);
-  }, [turn, screen, currentHath, hands, trumpSuit, hiddenCard, trumpMode, trumpHiderSeat, playerCount, awaitingHidePick, roundSummary, playMode, onlinePlayers, roomIsHost]);
+  }, [turn, screen, currentHath, hands, trumpSuit, hiddenCard, trumpMode, trumpHiderSeat, playerCount, awaitingHidePick, roundSummary, playMode, onlinePlayers, roomIsHost, isCardLanding]);
 
   const handleRevealTrump = (seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
     setTrumpSuit(hiddenCard.suit);
@@ -492,7 +629,7 @@ function App() {
           setDealer(0); setCoatHolder(null); setBavaniyoHolder(null); startNewRound(0, playerCount, trumpMode);
         }} className="w-full rounded-xl bg-amber-400 p-3 font-bold text-slate-950 disabled:opacity-40">Start with all seats filled</button>
           : <p className="text-sm text-emerald-300">Waiting for the room host to start.</p>}
-        <button onClick={() => { setRoomCode(''); setScreen('MENU'); setPlayMode('SOLO'); }} className="text-sm underline">Leave room</button>
+        <button onClick={leaveRoom} className="text-sm underline">Leave room</button>
       </div>
     </div>;
   }
@@ -655,7 +792,7 @@ function App() {
               </div>
               <div className="flex items-center justify-between mt-1 text-[11px] text-emerald-200">
                 <span>Haths: <strong className="text-white">{playerHaths[seat] || 0}</strong></span>
-                <span>Cards: {hands[seat]?.length || 0}</span>
+                <span>Cards: {playMode === 'ONLINE' ? (handCounts[seat] ?? hands[seat]?.length ?? 0) : (hands[seat]?.length || 0)}</span>
               </div>
               {isHoldingHath && (
                 <div className="mt-1 text-[10px] font-extrabold text-amber-300 uppercase">
@@ -680,7 +817,7 @@ function App() {
             <div className="text-emerald-400 text-sm">Waiting for {getPlayerName(turn)} to lead...</div>
           ) : (
             currentHath.map((play, idx) => (
-              <div key={idx} className="flex flex-col items-center gap-1">
+              <div key={play.card.id} className="card-land flex flex-col items-center gap-1">
                 <CardView
                   card={play.card}
                   disabled={true}
@@ -727,15 +864,15 @@ function App() {
       <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-3">
         <div className="flex justify-between items-center mb-2 text-xs text-emerald-300">
           <span className="font-bold">Your Hand ({humanHand.length} cards)</span>
-          <button onClick={() => setScreen('MENU')} className="underline hover:text-white">
-            Change Mode
-          </button>
+          {playMode === 'ONLINE' ? <button onClick={leaveRoom} className="underline hover:text-white">Leave room</button> : <button onClick={() => setScreen('MENU')} className="underline hover:text-white">Change Mode</button>}
         </div>
         <div className="flex flex-wrap justify-center gap-1.5">
           {humanHand.map(card => {
             const isLegal = legalHumanCards.some(c => c.id === card.id);
             const canClick =
-              ((awaitingHidePick && (playMode === 'SOLO' ? turn === 0 : turn === humanSeat)) || (turn === humanSeat && !awaitingRevealChoice && currentHath.length < playerCount)) &&
+              !isCardLanding &&
+              ((awaitingHidePick && (playMode === 'SOLO' ? turn === 0 : turn === humanSeat)) ||
+                (turn === humanSeat && !awaitingRevealChoice && currentHath.length < playerCount)) &&
               isLegal;
 
             return (
