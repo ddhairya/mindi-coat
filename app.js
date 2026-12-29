@@ -6,7 +6,7 @@ const {
   getLegalCards,
   getProvisionalHathWinner,
   chooseBotCard
-} = window.GameEngine; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500;
+} = window.GameEngine; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500;
 
 function CardView({ card, onClick, disabled, isWinning, small }) {
   if (!card) return null;
@@ -109,7 +109,7 @@ function App() {
   const [teamMindis, setTeamMindis] = useState([0, 0]);
   const [teamHaths, setTeamHaths] = useState([0, 0]);
   const [playerHaths, setPlayerHaths] = useState([]);
-  const [roundSummary, setRoundSummary] = useState(null); const [roundTransitionPending, setRoundTransitionPending] = useState(false); const [roundTransitionPending, setRoundTransitionPending] = useState(false);
+  const [roundSummary, setRoundSummary] = useState(null); const [roundTransitionPending, setRoundTransitionPending] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [playMode, setPlayMode] = useState('SOLO');
   const [roomInput, setRoomInput] = useState('');
@@ -329,7 +329,7 @@ function App() {
     setTeamMindis([0, 0]);
     setTeamHaths([0, 0]);
     setPlayerHaths(Array(count).fill(0));
-    setRoundSummary(null); setRoundTransitionPending(false); setRoundTransitionPending(false);
+    setRoundSummary(null); setRoundTransitionPending(false);
     setAwaitingRevealChoice(false);
     setMustPlayTrump(false);
 
@@ -839,7 +839,7 @@ function App() {
               onClick={() => playMode === 'ONLINE' && !roomIsHost ? sendOnlineAction({kind: 'REVEAL'}) : handleRevealTrump(humanSeat)}
               className="px-3 py-1.5 bg-amber-400 text-slate-950 font-bold rounded-lg text-xs"
             >
-              Reveal Hide Trump
+              Reveal Trump
             </button>
             <button
               onClick={() => {
