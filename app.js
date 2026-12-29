@@ -38,7 +38,7 @@ function CardView({ card, onClick, disabled, isWinning, small }) {
 
 function App() {
   const [screen, setScreen] = useState('MENU');
-  const [playerCount, setPlayerCount] = useState(4);
+  const [playerCount, setPlayerCount] = useState(4); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7'); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7'); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7');
   const [trumpMode, setTrumpMode] = useState('KAIPE'); // 'KAIPE' | 'HIDDEN'
 
   // Persistent multi-round match state
@@ -65,9 +65,9 @@ function App() {
   const [statusMsg, setStatusMsg] = useState('');
 
   const getPlayerName = (seat) => {
-    if (seat === 0) return 'You (Team A)';
+    if (seat === 0) return `${playerNamesText.split(',')[0]?.trim() || 'You'} (Team A)`;
     const teamLabel = seat % 2 === 0 ? 'Team A' : 'Team B';
-    return `Bot ${seat} (${teamLabel})`;
+    const name = playerNamesText.split(',')[seat]?.trim() || `Bot ${seat}`; return `${name} (${teamLabel})`;
   };
 
   const startNewRound = (nextDealer = dealer, count = playerCount, mode = trumpMode) => {
@@ -109,7 +109,7 @@ function App() {
     } else {
       setAwaitingHidePick(false);
       setTurn(starter);
-      setStatusMsg(`Kaipe Mode: ${getPlayerName(starter)} leads the first Hath.`);
+      setStatusMsg(`Cut Trump: ${getPlayerName(starter)} leads the first Hath.`);
     }
     setScreen('PLAY');
   };
@@ -129,13 +129,13 @@ function App() {
   const playCardToTable = (seat, card, baseHands = hands) => {
     let activeTrump = trumpSuit;
 
-    // Kaipe mode: first off-suit sets trump immediately
+    // Cut Trump: first off-suit sets trump immediately
     if (trumpMode === 'KAIPE' && !activeTrump && currentHath.length > 0) {
       const ledSuit = currentHath[0].card.suit;
       if (card.suit !== ledSuit) {
         activeTrump = card.suit;
         setTrumpSuit(activeTrump);
-        setStatusMsg(`Kaipe! ${getPlayerName(seat)} set Trump to ${card.symbol}!`);
+        setStatusMsg(`Cut Trump! ${getPlayerName(seat)} set Trump to ${card.symbol}!`);
       }
     }
 
@@ -178,7 +178,7 @@ function App() {
     setPlayerHaths(nextPlayerHaths);
     setCurrentHath([]);
 
-    // Check if round is finished (no cards left in hands, ignoring 1 hidden card if unrevealed)
+    // Check if round is finished (no cards left in hands, ignoring 1 Hidden Trump if unrevealed)
     const cardsRemaining = updatedHands.reduce((sum, h) => sum + h.length, 0);
     if (cardsRemaining === 0) {
       finishRound(nextTeamMindis, nextTeamHaths);
@@ -274,7 +274,7 @@ function App() {
 
     const currentHand = hands[turn] || [];
     if (currentHand.length === 0) {
-      // The hidden card is the hider's final card if nobody revealed it earlier.
+      // The Hidden Trump is the hider's final card if nobody revealed it earlier.
       // Return it before the last Hath so every player can complete the trick.
       if (trumpMode === 'HIDDEN' && !trumpSuit && hiddenCard && turn === trumpHiderSeat) {
         setHands(prev => prev.map((h, idx) =>
@@ -310,7 +310,7 @@ function App() {
         // Bot reveals hidden trump
         activeTrump = hiddenCard.suit;
         setTrumpSuit(activeTrump);
-        // Return hidden card to hider's hand
+        // Return Hidden Trump to hider's hand
         botHands = hands.map((h, idx) =>
           idx === trumpHiderSeat ? [...h, hiddenCard] : h
         );
@@ -358,9 +358,9 @@ function App() {
         <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-5 space-y-5 shadow-xl">
           <div>
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
-              Number of Players (You + AI Bots)
+              Players (solo practice: you + AI bots)
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <input aria-label="Player names, comma separated by seat" value={playerNamesText} onChange={event => setPlayerNamesText(event.target.value)} placeholder="Enter names in seat order, separated by commas" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" /><input aria-label="Player names, comma separated by seat" value={playerNamesText} onChange={event => setPlayerNamesText(event.target.value)} placeholder="Enter names in seat order, separated by commas" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" /><div className="grid grid-cols-3 gap-2">
               {[4, 6, 8].map(num => (
                 <button
                   key={num}
@@ -395,7 +395,7 @@ function App() {
                     : 'bg-emerald-950/60 border-emerald-700 text-emerald-100'
                 }`}
               >
-                <div className="font-bold">Kaipe Mode</div>
+                <div className="font-bold">Cut Trump</div>
                 <div className="text-xs opacity-80">First off-suit played sets Trump</div>
               </button>
               <button
@@ -406,7 +406,7 @@ function App() {
                     : 'bg-emerald-950/60 border-emerald-700 text-emerald-100'
                 }`}
               >
-                <div className="font-bold">Hidden Card</div>
+                <div className="font-bold">Hidden Trump</div>
                 <div className="text-xs opacity-80">Next to dealer hides Trump</div>
               </button>
             </div>
@@ -487,7 +487,7 @@ function App() {
               }`}
             >
               <div className="flex items-center justify-between font-bold">
-                <span className="truncate">{seat === 0 ? 'You (A)' : `Bot ${seat} (${seat % 2 === 0 ? 'A' : 'B'})`}</span>
+                <span className="truncate">{getPlayerName(seat)}</span>
                 {dealer === seat && (
                   <span className="bg-amber-400 text-slate-950 px-1.5 rounded text-[10px] font-extrabold">
                     D
@@ -529,14 +529,14 @@ function App() {
                   isWinning={provisionalWinner && provisionalWinner.seat === play.seat && provisionalWinner.card.id === play.card.id}
                 />
                 <span className="text-[10px] font-bold text-emerald-200">
-                  {play.seat === 0 ? 'You' : `Bot ${play.seat}`}
+                  {getPlayerName(play.seat)}
                 </span>
               </div>
             ))
           )}
         </div>
 
-        {/* Hidden Card Choice Modal */}
+        {/* Hidden Trump Choice Modal */}
         {awaitingRevealChoice && (
           <div className="mt-4 bg-slate-900/95 border border-amber-400 p-3 rounded-xl flex gap-2">
             <button
