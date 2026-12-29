@@ -806,7 +806,7 @@ function App() {
       <div className="flex-1 bg-emerald-900/50 border-2 border-emerald-800 rounded-3xl p-4 flex flex-col items-center justify-center relative min-h-[260px] overflow-hidden"><div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-amber-300 bg-slate-950/90 px-3 py-1 text-[11px] font-extrabold text-amber-200 shadow">{<>{turn === humanSeat ? 'YOUR TURN — play a card' : `${getPlayerName(turn)}'s turn`}{}</>}</div>
         {provisionalWinner && (
           <div className="hidden">
-            Currently Winning Hath: {getPlayerName(provisionalWinner.seat)} ({provisionalWinner.card.label}{provisionalWinner.card.symbol})
+             {getPlayerName(provisionalWinner.seat)} ({provisionalWinner.card.label}{provisionalWinner.card.symbol})
           </div>
         )}
 
