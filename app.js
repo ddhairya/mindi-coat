@@ -610,6 +610,37 @@ function App() {
     ? humanHand.filter(card => card.suit === trumpSuit)
     : getLegalCards(humanHand, currentHath);
   const trumpObj = GAME_SUITS.find(s => s.id === trumpSuit);
+  const otherSeats = Array.from({ length: playerCount - 1 }, (_, position) => (humanSeat + position + 1) % playerCount);
+  const partnerSeats = otherSeats.filter(seat => seat % 2 === humanSeat % 2);
+  const opponentSeats = otherSeats.filter(seat => seat % 2 !== humanSeat % 2);
+  const splitAt = Math.ceil(opponentSeats.length / 2);
+  const leftOpponentSeats = opponentSeats.slice(0, splitAt);
+  const rightOpponentSeats = opponentSeats.slice(splitAt);
+  const renderSeatCard = (seat) => {
+    const isHoldingHath = provisionalWinner && provisionalWinner.seat === seat;
+    return (
+      <div key={seat} className={`min-w-0 p-2 rounded-xl border text-xs transition ${
+        isHoldingHath
+          ? 'bg-amber-500/25 border-amber-400 ring-1 ring-amber-300'
+          : turn === seat
+          ? 'bg-emerald-800 border-emerald-400'
+          : 'bg-emerald-900/60 border-emerald-800'
+      }`}>
+        <div className="flex items-center justify-between gap-1 font-bold">
+          <span className="min-w-0 truncate">{getPlayerName(seat)}</span>
+          {seat % 2 === humanSeat % 2 && <span className="shrink-0 rounded bg-sky-300 px-1 text-[9px] font-extrabold text-slate-950">PARTNER</span>}
+          {turn === seat && <span className="shrink-0 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>}
+          {dealer === seat && <span className="shrink-0 rounded bg-amber-400 px-1 text-[10px] font-extrabold text-slate-950">D</span>}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-1 mt-1 text-[11px] text-emerald-200">
+          <span>Haths: <strong className="text-white">{playerHaths[seat] || 0}</strong></span>
+          <span>Cards: {playMode === 'ONLINE' ? (handCounts[seat] ?? hands[seat]?.length ?? 0) : (hands[seat]?.length || 0)}</span>
+        </div>
+        {isHoldingHath && <div className="mt-1 text-[10px] font-extrabold text-amber-300 uppercase">Winning Hath</div>}
+      </div>
+    );
+  };
+
 
   if (screen === 'LOBBY') {
     const roomPlayers = Object.values(onlinePlayers).sort((a, b) => Number(a.seat) - Number(b.seat));
@@ -765,45 +796,15 @@ function App() {
         )}
       </div>
 
-      {/* Seats & Live Individual Hath Counters */}
-      <div className="grid grid-cols-3 gap-1.5">
-        {Array.from({ length: playerCount - 1 }).map((_, position) => {
-          const seat = (humanSeat + position + 1) % playerCount;
-          if (seat === humanSeat) return null;
-          const isHoldingHath = provisionalWinner && provisionalWinner.seat === seat;
-          return (
-            <div
-              key={seat}
-              className={`p-2 rounded-xl border text-xs transition ${
-                isHoldingHath
-                  ? 'bg-amber-500/25 border-amber-400 ring-1 ring-amber-300'
-                  : turn === seat
-                  ? 'bg-emerald-800 border-emerald-400'
-                  : 'bg-emerald-900/60 border-emerald-800'
-              }`}
-            >
-              <div className="flex items-center justify-between font-bold">
-                <span className="truncate">{getPlayerName(seat)}</span>{seat === humanSeat && <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>}{seat !== humanSeat && seat % 2 === humanSeat % 2 && <span className="ml-1 rounded bg-sky-300 px-1 text-[9px] font-extrabold text-slate-950">PARTNER</span>}{turn === seat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>}
-                {dealer === seat && (
-                  <span className="bg-amber-400 text-slate-950 px-1.5 rounded text-[10px] font-extrabold">
-                    D
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center justify-between mt-1 text-[11px] text-emerald-200">
-                <span>Haths: <strong className="text-white">{playerHaths[seat] || 0}</strong></span>
-                <span>Cards: {playMode === 'ONLINE' ? (handCounts[seat] ?? hands[seat]?.length ?? 0) : (hands[seat]?.length || 0)}</span>
-              </div>
-              {isHoldingHath && (
-                <div className="mt-1 text-[10px] font-extrabold text-amber-300 uppercase">
-                  Winning Hath
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
+      {/* Teammates stay above the table; opponents sit on either side. */}
+      <div className="space-y-1.5">
+        <div className="flex justify-center gap-1.5">
+          {partnerSeats.map(renderSeatCard)}
+        </div>
+        <div className="grid grid-cols-[minmax(64px,0.8fr)_minmax(0,3fr)_minmax(64px,0.8fr)] items-stretch gap-1.5">
+          <div className="flex min-w-0 flex-col justify-center gap-1.5">
+            {leftOpponentSeats.map(renderSeatCard)}
+          </div>
       {/* Center Active Hath Table */}
       <div className="bg-emerald-900/50 border-2 border-emerald-800 rounded-3xl p-4 flex flex-col items-center justify-center relative h-[220px] min-h-[220px] overflow-hidden"><div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-amber-300 bg-slate-950/90 px-3 py-1 text-[11px] font-extrabold text-amber-200 shadow">{<>{turn === humanSeat ? 'YOUR TURN — play a card' : `${getPlayerName(turn)}'s turn`}{}</>}</div>
         {provisionalWinner && (
@@ -853,6 +854,11 @@ function App() {
             </button>
           </div>
         )}
+      </div>
+          <div className="flex min-w-0 flex-col justify-center gap-1.5">
+            {rightOpponentSeats.map(renderSeatCard)}
+          </div>
+        </div>
       </div>
 
       {/* Status Bar */}
