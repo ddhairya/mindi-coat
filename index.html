@@ -8,6 +8,24 @@
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
   <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/11.10.0/firebase-database-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyA_jqNffzdMzRdPa5fMSfCJk0aGqgEXJ34",
+      authDomain: "mindi-coat-1c47a.firebaseapp.com",
+      databaseURL: "https://mindi-coat-1c47a-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "mindi-coat-1c47a",
+      storageBucket: "mindi-coat-1c47a.firebasestorage.app",
+      messagingSenderId: "694720294889",
+      appId: "1:694720294889:web:26914b72ca0075e9e62578",
+      measurementId: "G-42RNPGXESY"
+    };
+    firebase.initializeApp(firebaseConfig);
+    window.mindiAuth = firebase.auth();
+    window.mindiDatabase = firebase.database();
+  </script>
 </head>
 <body class="bg-emerald-950 text-white min-h-screen select-none">
   <div id="root"></div>
