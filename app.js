@@ -6,9 +6,7 @@ const {
   getLegalCards,
   getProvisionalHathWinner,
   chooseBotCard
-} = window.GameEngine; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500;
-
-function CourtPortrait({rank,small}){const k=rank==='K',q=rank==='Q';return <svg viewBox="0 0 40 44" className={small?'w-5 h-6':'w-7 h-8 sm:w-8 sm:h-9'}><rect x="2" y="2" width="36" height="40" rx="8" fill={q?'#fce7f3':k?'#dbeafe':'#d1fae5'} stroke="#475569"/><path d="M8 40c1-8 5-11 12-11s11 3 12 11" fill={q?'#be185d':k?'#1d4ed8':'#047857'}/><ellipse cx="20" cy="22" rx="9" ry="11" fill="#f4c7a1"/><path d={q||k?'M11 11 9 5l6 4 5-6 5 6 6-4-2 7z':'M11 12 10 7l7 2 5-5 7 6z'} fill={q||k?'#fbbf24':'#38bdf8'} stroke="#92400e"/><circle cx="17" cy="21" r="1"/><circle cx="23" cy="21" r="1"/><path d="M17 27q3 3 6 0" fill="none" stroke="#7c2d12" strokeWidth="1.5"/></svg>}function CardView({ card, onClick, disabled, isWinning, small }) {
+} = window.GameEngine; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500;function CardView({ card, onClick, disabled, isWinning, small }) {
   if (!card) return null;
   return (
     <button
@@ -24,7 +22,7 @@ function CourtPortrait({rank,small}){const k=rank==='K',q=rank==='Q';return <svg
       <div className={`font-bold leading-none ${card.color}`}>
         {card.label}{card.symbol}
       </div>
-      {['J', 'Q', 'K'].includes(card.label) && <CourtPortrait rank={card.label} small={small} />}<div className={`text-lg sm:text-xl self-center ${card.color}`}>
+      <div className={`text-lg sm:text-xl self-center ${card.color}`}>
         {card.symbol}
       </div>
       {card.isMindi && (
@@ -783,7 +781,7 @@ function App() {
               }`}
             >
               <div className="flex items-center justify-between font-bold">
-                <span className="truncate">{getPlayerName(seat)}</span>
+                <span className="truncate">Seat {seat + 1}: {getPlayerName(seat)}</span>{seat === humanSeat && <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>}{seat !== humanSeat && seat % 2 === humanSeat % 2 && <span className="ml-1 rounded bg-sky-300 px-1 text-[9px] font-extrabold text-slate-950">PARTNER</span>}{turn === seat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>}
                 {dealer === seat && (
                   <span className="bg-amber-400 text-slate-950 px-1.5 rounded text-[10px] font-extrabold">
                     D
@@ -805,19 +803,19 @@ function App() {
       </div>
 
       {/* Center Active Hath Table */}
-      <div className="flex-1 bg-emerald-900/50 border-2 border-emerald-800 rounded-3xl p-4 flex flex-col items-center justify-center relative min-h-[210px]">
+      <div className="flex-1 bg-emerald-900/50 border-2 border-emerald-800 rounded-3xl p-4 flex flex-col items-center justify-center relative min-h-[260px] overflow-hidden"><div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-amber-300 bg-slate-950/90 px-3 py-1 text-[11px] font-extrabold text-amber-200 shadow">{turn === humanSeat ? 'YOUR TURN — play a card' : `${getPlayerName(turn)}'s turn`}</div>
         {provisionalWinner && (
           <div className="mb-3 bg-amber-400 text-slate-950 text-xs font-extrabold px-3 py-1 rounded-full shadow">
             Currently Winning Hath: {getPlayerName(provisionalWinner.seat)} ({provisionalWinner.card.label}{provisionalWinner.card.symbol})
           </div>
         )}
 
-        <div className="flex flex-wrap justify-center gap-3">
+        <div className="absolute inset-0">
           {currentHath.length === 0 ? (
             <div className="text-emerald-400 text-sm">Waiting for {getPlayerName(turn)} to lead...</div>
           ) : (
             currentHath.map((play, idx) => (
-              <div key={play.card.id} className="card-land flex flex-col items-center gap-1" style={{ '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
+              <div key={play.card.id} className="card-land absolute flex w-16 flex-col items-center gap-1 overflow-hidden" style={{ left: `${50 + 39 * Math.sin(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, top: `${50 - 28 * Math.cos(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, transform: 'translate(-50%, -50%)', '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
                 <CardView
                   card={play.card}
                   disabled={true}
@@ -825,7 +823,7 @@ function App() {
                   isWinning={provisionalWinner && provisionalWinner.seat === play.seat && provisionalWinner.card.id === play.card.id}
                 />
                 <span className="text-[10px] font-bold text-emerald-200">
-                  {getPlayerName(play.seat)}
+                  Seat {play.seat + 1} · {getPlayerName(play.seat).split(' (')[0]}
                 </span>
               </div>
             ))
