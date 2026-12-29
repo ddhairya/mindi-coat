@@ -781,7 +781,7 @@ function App() {
               }`}
             >
               <div className="flex items-center justify-between font-bold">
-                <span className="truncate">Seat {seat + 1}: {getPlayerName(seat)}</span>{seat === humanSeat && <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>}{seat !== humanSeat && seat % 2 === humanSeat % 2 && <span className="ml-1 rounded bg-sky-300 px-1 text-[9px] font-extrabold text-slate-950">PARTNER</span>}{turn === seat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>}
+                <span className="truncate">{getPlayerName(seat)}</span>{seat === humanSeat && <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>}{seat !== humanSeat && seat % 2 === humanSeat % 2 && <span className="ml-1 rounded bg-sky-300 px-1 text-[9px] font-extrabold text-slate-950">PARTNER</span>}{turn === seat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>}
                 {dealer === seat && (
                   <span className="bg-amber-400 text-slate-950 px-1.5 rounded text-[10px] font-extrabold">
                     D
@@ -823,7 +823,7 @@ function App() {
                   isWinning={provisionalWinner && provisionalWinner.seat === play.seat && provisionalWinner.card.id === play.card.id}
                 />
                 <span className="text-[10px] font-bold text-emerald-200">
-                  Seat {play.seat + 1} · {getPlayerName(play.seat).split(' (')[0]}
+                  {getPlayerName(play.seat).split(' (')[0]}
                 </span>
               </div>
             ))
