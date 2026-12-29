@@ -768,6 +768,7 @@ function App() {
       {/* Seats & Live Individual Hath Counters */}
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
         {Array.from({ length: playerCount }).map((_, seat) => {
+          if (seat === humanSeat) return null;
           const isHoldingHath = provisionalWinner && provisionalWinner.seat === seat;
           return (
             <div
@@ -861,7 +862,7 @@ function App() {
       {/* Human Player Hand */}
       <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-3">
         <div className="flex justify-between items-center mb-2 text-xs text-emerald-300">
-          <span className="font-bold">Your Hand ({humanHand.length} cards)</span>
+          <span className="font-bold"><span className="block">{getPlayerName(humanSeat)} <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span> {turn === humanSeat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>} {dealer === humanSeat && <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">D</span>}</span><span className="block text-[10px] font-normal">Haths: {playerHaths[humanSeat] || 0} · Cards: {playMode === 'ONLINE' ? (handCounts[humanSeat] ?? humanHand.length) : humanHand.length} {provisionalWinner && provisionalWinner.seat === humanSeat && <span className="ml-1 font-extrabold text-amber-300">Winning Hath</span>}</span><span className="block">Your Hand ({humanHand.length} cards)</span></span>
           {playMode === 'ONLINE' ? <button onClick={leaveRoom} className="underline hover:text-white">Leave room</button> : <button onClick={startOver} className="underline hover:text-white">Start Over</button>}
         </div>
         <div className="flex flex-wrap justify-center gap-1.5">
