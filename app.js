@@ -515,7 +515,7 @@ function App() {
     const winnerSeat = winnerPlay.seat;
     const winningTeam = winnerSeat % 2;
 
-    const mindisEarned = completedHath.filter(p => p.card.isMindi).length;
+    const mindisEarned = completedHath.filter(p => p.card.isMindi).length
     const nextTeamMindis = [...teamMindis];
     nextTeamMindis[winningTeam] += mindisEarned;
 
@@ -851,7 +851,7 @@ function App() {
             <span className="font-bold text-amber-300">Team A (You):</span>{' '}
             <span className="font-extrabold">{teamMindis[0]}</span> Mindis |{' '}
             <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths
-            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team A collected 10s">
+            <div className="mt-1 flex min-h-4 flex-wrap justify-center gap-x-2 text-xs font-semibold sm:text-sm" aria-label="Team A collected 10s">
               {teamMindiCards[0].length === 0 ? <span className="text-emerald-400">No 10s yet</span> : teamMindiCards[0].map((card, index) => {
                 const suit = GAME_SUITS.find(item => item.id === card.suit);
                 return <span key={`${card.id}-${index}`} className={suit?.color === 'text-red-600' ? 'text-red-400' : 'text-white'}>10{suit?.symbol}</span>;
@@ -878,7 +878,7 @@ function App() {
             <span className="font-bold text-sky-300">Team B:</span>{' '}
             <span className="font-extrabold">{teamMindis[1]}</span> Mindis |{' '}
             <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths
-            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team B collected 10s">
+            <div className="mt-1 flex min-h-4 flex-wrap justify-center gap-x-2 text-xs font-semibold sm:text-sm" aria-label="Team B collected 10s">
               {teamMindiCards[1].length === 0 ? <span className="text-emerald-400">No 10s yet</span> : teamMindiCards[1].map((card, index) => {
                 const suit = GAME_SUITS.find(item => item.id === card.suit);
                 return <span key={`${card.id}-${index}`} className={suit?.color === 'text-red-600' ? 'text-red-400' : 'text-white'}>10{suit?.symbol}</span>;
