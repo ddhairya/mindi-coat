@@ -361,7 +361,7 @@ function App() {
       const roomRef = window.mindiDatabase.ref(`rooms/${code}`);
       if (makeRoom) {
         await roomRef.set({hostUid: uid, status: 'lobby', settings: {playerCount, trumpMode},
-          players: {[uid]: {uid, seat: 0, name: playerName.trim() || 'Player 1', joinedAt: Date.now()}}});
+          players: {[uid]: {uid, seat: 0, name: playerName.trim().slice(0, 8) || 'Player 1', joinedAt: Date.now()}}});
       } else {
         const [statusSnapshot, settingsSnapshot, playersSnapshot] = await Promise.all([
           roomRef.child('status').get(), roomRef.child('settings').get(), roomRef.child('players').get()
@@ -375,7 +375,7 @@ function App() {
           const used = Object.values(players).map(player => Number(player.seat));
           const seat = Array.from({length: room.settings?.playerCount || 4}, (_, index) => index).find(index => !used.includes(index));
           if (seat === undefined) throw new Error('This room is full.');
-          const name = playerName.trim() || `Player ${seat + 1}`;
+          const name = playerName.trim().slice(0, 8) || `Player ${seat + 1}`;
           await roomRef.child(`players/${uid}`).set({uid, seat, name, joinedAt: Date.now()});
         }
       }
@@ -404,7 +404,7 @@ function App() {
     const name = onlinePlayer?.name || (seat === 0
       ? playerName.trim() || 'You'
       : `Bot ${seat}`);
-    return `${name} (${teamLabel})`;
+    return `${name.slice(0, 8)} (${teamLabel})`;
   };
 
   const startNewRound = (nextDealer = dealer, count = playerCount, mode = trumpMode) => {
@@ -789,7 +789,7 @@ function App() {
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
               Your name
             </label>
-            <input aria-label="Your name" value={playerName} onChange={event => setPlayerName(event.target.value)} placeholder="Enter your name" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" />
+            <input aria-label="Your name" value={playerName} onChange={event => setPlayerName(event.target.value)} placeholder="Enter your name" maxLength={8} className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" />
             <p className="mb-2 text-xs text-emerald-300">In solo mode, the remaining seats are filled by bots.</p>
             <div className="grid grid-cols-3 gap-2">
               {[4, 6, 8].map(num => (
@@ -955,9 +955,9 @@ function App() {
             const position = getSeatPosition(seat);
             const isHoldingHath = provisionalWinner?.seat === seat;
             return (
-              <div key={seat} className={`absolute z-10 w-[78px] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-0.5 text-[7px] shadow-lg transition sm:w-28 sm:p-1.5 sm:text-[10px] ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
-                <div className="flex items-center gap-1 font-bold">
-                  <span className="min-w-0 flex-1 truncate">{getPlayerName(seat).split(' (')[0]}</span>
+              <div key={seat} className={`absolute z-10 inline-flex w-fit min-w-[3.25rem] max-w-[7.25rem] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl border px-1.5 py-1 text-center text-[8px] shadow-lg transition sm:max-w-32 sm:px-2 sm:py-1.5 sm:text-[10px] ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
+                <div className="flex flex-wrap items-center justify-center gap-0.5 text-center font-bold">
+                  <span className="max-w-full break-words">{getPlayerName(seat).split(' (')[0]}</span>
                   {seat % 2 === humanSeat % 2 && <span className="rounded bg-sky-300 px-0.5 text-[7px] font-extrabold text-slate-950 sm:text-[8px]">P</span>}
                   {turn === seat && <span className="rounded bg-amber-300 px-0.5 text-[7px] font-extrabold text-slate-950 sm:text-[8px]">TURN</span>}
                   {dealer === seat && <span className="rounded bg-amber-400 px-0.5 text-[8px] font-extrabold text-slate-950 sm:text-[9px]">D</span>}
