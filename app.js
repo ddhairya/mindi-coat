@@ -804,8 +804,8 @@ function App() {
           return <div key={`seat-${seat}`} className="absolute z-10" style={{ left: position.left, top: position.top }}>{renderSeatCard(seat)}</div>;
         })}
         <div className="absolute left-1/2 top-1/2 z-20 h-[220px] w-[220px] -translate-x-1/2 -translate-y-1/2 sm:h-[250px] sm:w-[250px]">
-          <div className="absolute left-1/2 top-0 -translate-x-1/2 text-center text-[10px] sm:text-xs font-extrabold text-amber-200">
-            {turn === humanSeat ? 'YOUR TURN — play a card' : `${getPlayerName(turn)}'s turn`}
+          <div className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-lg bg-emerald-950/90 px-2 py-1 text-center text-[10px] sm:text-xs font-extrabold text-amber-200">
+            {turn === humanSeat ? 'YOUR TURN' : `${getPlayerName(turn).split(' (')[0]}'s turn`}
           </div>
           {currentHath.map(play => {
             const position = getTrickCardPosition(play.seat);
