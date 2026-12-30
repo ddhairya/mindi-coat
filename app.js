@@ -20,7 +20,7 @@ function CardView({ card, onClick, disabled, isWinning, small, compact }) {
       onClick={onClick}
       disabled={disabled}
       className={`relative bg-white rounded-lg shadow-md border-2 flex flex-col justify-between p-1.5 transition-all
-        ${small ? 'w-12 h-16 text-xs' : compact ? 'w-6 h-9 p-0.5 text-[9px] sm:w-9 sm:h-13 sm:p-1 sm:text-[10px]' : 'w-14 h-20 sm:w-16 sm:h-24 text-sm'}
+        ${small ? 'w-12 h-16 text-xs' : compact ? 'w-9 h-[3.25rem] p-1 text-[10px] sm:w-11 sm:h-[4.25rem] sm:p-1.5 sm:text-xs' : 'w-14 h-20 sm:w-16 sm:h-24 text-sm'}
         ${isWinning ? 'border-amber-400 ring-2 ring-amber-300 scale-105' : 'border-slate-300'}
         ${card.isMindi ? 'bg-amber-50' : ''}
         ${disabled ? 'opacity-45 cursor-not-allowed' : 'hover:-translate-y-2 cursor-pointer active:scale-95'}
@@ -991,32 +991,36 @@ function App() {
             title={playMode === 'ONLINE' && !roomIsHost ? 'Only the host can restart the match.' : 'Restart the match with the same mode and settings.'}
           >Start Over</button>
         </div>
-        <div className="overflow-x-auto">
-        <div className="flex w-max min-w-full flex-nowrap justify-center gap-0.5 px-1 pb-1">
-          {humanHand.map(card => {
-            const isLegal = legalHumanCards.some(c => c.id === card.id);
-            const canClick =
-              !isCardLanding &&
-              ((awaitingHidePick && (playMode === 'SOLO' ? turn === 0 : turn === humanSeat)) ||
-                (turn === humanSeat && !awaitingRevealChoice && currentHath.length < playerCount)) &&
-              isLegal;
+        <div className="flex flex-col items-center gap-1.5 px-1 pb-1">
+          {[humanHand.slice(0, Math.ceil(humanHand.length / 2)), humanHand.slice(Math.ceil(humanHand.length / 2))].map((row, rowIndex) => row.length > 0 && (
+            <div key={rowIndex} className="flex justify-center gap-1.5">
+              {row.map(card => {
+                const isLegal = legalHumanCards.some(c => c.id === card.id);
+                const canClick =
+                  !isCardLanding &&
+                  ((awaitingHidePick && (playMode === 'SOLO' ? turn === 0 : turn === humanSeat)) ||
+                    (turn === humanSeat && !awaitingRevealChoice && currentHath.length < playerCount)) &&
+                  isLegal;
 
-            return (
-              <CardView
-                key={card.id}
-                card={card}
-                disabled={!canClick}
-                  compact
-                onClick={() => {
-                  if (awaitingHidePick) {
-                    if (playMode === 'ONLINE' && !roomIsHost) sendOnlineAction({kind: 'HIDE_CARD', cardId: card.id});
-                    else handleSelectHiddenTrump(card, humanSeat);
-                  } else if (playMode === 'ONLINE' && !roomIsHost) sendOnlineAction({kind: 'PLAY_CARD', cardId: card.id});
-                  else playCardToTable(humanSeat, card);
-                }}
-              />
-            );
-          })}
+                return (
+                  <CardView
+                    key={card.id}
+                    card={card}
+                    disabled={!canClick}
+                    compact
+                    onClick={() => {
+                      if (awaitingHidePick) {
+                        if (playMode === 'ONLINE' && !roomIsHost) sendOnlineAction({kind: 'HIDE_CARD', cardId: card.id});
+                        else handleSelectHiddenTrump(card, humanSeat);
+                      } else if (playMode === 'ONLINE' && !roomIsHost) sendOnlineAction({kind: 'PLAY_CARD', cardId: card.id});
+                      else playCardToTable(humanSeat, card);
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ))}
+        </div>
         </div>
         </div>
       </div>
