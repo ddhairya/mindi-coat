@@ -817,7 +817,7 @@ function App() {
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
               Trump (Hukum) Mode
             </label>
-  
+            <div className="grid grid-cols-2 gap-2">
               <button
                 onClick={() => setTrumpMode('KAIPE')}
                 className={`p-3 rounded-xl text-left border transition ${
