@@ -641,7 +641,7 @@ function App() {
   };
 
 
-  if (screen === 'LOBBY') {
+  const getSeatPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 44 * Math.cos(angle)) + '%', top: (50 + 42 * Math.sin(angle)) + '%' }; }; const getTrickCardPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 27 * Math.cos(angle)) + '%', top: (50 + 27 * Math.sin(angle)) + '%' }; }; const tableShape = playerCount === 6 ? 'polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0% 50%)' : playerCount === 8 ? 'polygon(30% 2%, 70% 2%, 98% 30%, 98% 70%, 70% 98%, 30% 98%, 2% 70%, 2% 30%)' : null; if (screen === 'LOBBY') {
     const roomPlayers = Object.values(onlinePlayers).sort((a, b) => Number(a.seat) - Number(b.seat));
     return <div className="max-w-md mx-auto p-6 min-h-screen flex flex-col justify-center gap-4">
       <div className="bg-emerald-900 border border-emerald-700 rounded-2xl p-5 space-y-4 text-center">
@@ -795,69 +795,36 @@ function App() {
         )}
       </div>
 
-      {/* Teammates stay above the table; opponents sit on either side. */}
-      <div className="space-y-1.5">
-        <div className="flex justify-center gap-1.5">
-          {partnerSeats.map(renderSeatCard)}
-        </div>
-        <div className="grid grid-cols-[minmax(64px,0.8fr)_minmax(0,3fr)_minmax(64px,0.8fr)] items-stretch gap-1.5">
-          <div className="flex min-w-0 flex-col justify-center gap-1.5">
-            {leftOpponentSeats.map(renderSeatCard)}
+      {/* Alternating seats follow the table shape for each player count. */}
+      <div className="relative h-[300px] sm:h-[360px] w-full">
+        <div className={`absolute inset-x-[16%] top-[17%] bottom-[17%] bg-emerald-500/60 shadow-[0_0_30px_rgba(16,185,129,0.12)] ${tableShape ? '' : 'rounded-[2rem]'}`} style={tableShape ? { clipPath: tableShape } : undefined} />
+        <div className={`absolute inset-x-[16.5%] top-[18.5%] bottom-[18.5%] bg-emerald-950/90 ${tableShape ? '' : 'rounded-[1.8rem]'}`} style={tableShape ? { clipPath: tableShape } : undefined} />
+        {otherSeats.map(seat => {
+          const position = getSeatPosition(seat);
+          return <div key={`seat-${seat}`} className="absolute z-10" style={{ left: position.left, top: position.top }}>{renderSeatCard(seat)}</div>;
+        })}
+        <div className="absolute left-1/2 top-1/2 z-20 h-[150px] w-[150px] -translate-x-1/2 -translate-y-1/2 sm:h-[190px] sm:w-[190px]">
+          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[10px] sm:text-xs font-extrabold text-amber-200">
+            {turn === humanSeat ? 'YOUR TURN — play a card' : `${getPlayerName(turn)}'s turn`}
           </div>
-      {/* Center Active Hath Table */}
-      <div className="bg-emerald-900/50 border-2 border-emerald-800 rounded-3xl p-4 flex flex-col items-center justify-center relative h-[220px] min-h-[220px] overflow-hidden"><div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 whitespace-nowrap rounded-full border border-amber-300 bg-slate-950/90 px-3 py-1 text-[11px] font-extrabold text-amber-200 shadow">{<>{turn === humanSeat ? 'YOUR TURN — play a card' : `${getPlayerName(turn)}'s turn`}{}</>}</div>
-        {provisionalWinner && (
-          <div className="hidden">
-             {getPlayerName(provisionalWinner.seat)} ({provisionalWinner.card.label}{provisionalWinner.card.symbol})
-          </div>
-        )}
-
-        <div className="absolute left-1/2 top-1/2 h-[220px] w-[220px] -translate-x-1/2 -translate-y-1/2">
-          {currentHath.length === 0 ? (
-            <div className="text-emerald-400 text-sm">Waiting for {getPlayerName(turn)} to lead...</div>
-          ) : (
-            currentHath.map((play, idx) => (
-              <div key={play.card.id} className="card-land absolute flex w-16 flex-col items-center gap-1 overflow-hidden" style={{ left: `${50 + 30 * Math.sin(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, top: `${50 - 30 * Math.cos(Math.PI + (2 * Math.PI * play.seat / playerCount))}%`, transform: 'translate(-50%, -50%)', '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
-                <CardView
-                  card={play.card}
-                  disabled={true}
-                  small={true}
-                  isWinning={provisionalWinner && provisionalWinner.seat === play.seat && provisionalWinner.card.id === play.card.id}
-                />
-                <span className="text-[10px] font-bold text-emerald-200">
-                  {getPlayerName(play.seat).split(' (')[0]}
-                </span>
-              </div>
-            ))
-          )}
+          {currentHath.map(play => {
+            const position = getTrickCardPosition(play.seat);
+            return <div key={play.card.id} className="card-land absolute z-10 flex w-14 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 sm:w-16" style={{ left: position.left, top: position.top, '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
+              <CardView card={play.card} disabled small isWinning={provisionalWinner && provisionalWinner.seat === play.seat && provisionalWinner.card.id === play.card.id} />
+              <span className="text-[10px] font-bold text-emerald-200">{getPlayerName(play.seat).split(' (')[0]}</span>
+            </div>;
+          })}
         </div>
-
-        {/* Hide Trump Choice Modal */}
         {awaitingRevealChoice && (
-          <div className="mt-4 bg-slate-900/95 border border-amber-400 p-3 rounded-xl flex gap-2">
-            <button
-              onClick={() => playMode === 'ONLINE' && !roomIsHost ? sendOnlineAction({kind: 'REVEAL'}) : handleRevealTrump(humanSeat)}
-              className="px-3 py-1.5 bg-amber-400 text-slate-950 font-bold rounded-lg text-xs"
-            >
-              Reveal Trump
-            </button>
-            <button
-              onClick={() => {
-                if (playMode === 'ONLINE' && !roomIsHost) { sendOnlineAction({kind: 'SKIP_REVEAL'}); return; }
-                setAwaitingRevealChoice(false);
-                setStatusMsg('Skipped reveal. Play any off-suit card.');
-              }}
-              className="px-3 py-1.5 bg-slate-700 text-white font-bold rounded-lg text-xs"
-            >
-              Skip & Play Off-Suit
-            </button>
+          <div className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 gap-2 rounded-xl border border-amber-400 bg-slate-900/95 p-3">
+            <button onClick={() => playMode === 'ONLINE' && !roomIsHost ? sendOnlineAction({kind: 'REVEAL'}) : handleRevealTrump(humanSeat)} className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950">Reveal Trump</button>
+            <button onClick={() => {
+              if (playMode === 'ONLINE' && !roomIsHost) { sendOnlineAction({kind: 'SKIP_REVEAL'}); return; }
+              setAwaitingRevealChoice(false);
+              setStatusMsg('Skipped reveal. Play any off-suit card.');
+            }} className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-bold text-white">Skip &amp; Play Off-Suit</button>
           </div>
         )}
-      </div>
-          <div className="flex min-w-0 flex-col justify-center gap-1.5">
-            {rightOpponentSeats.map(renderSeatCard)}
-          </div>
-        </div>
       </div>
 
       {/* Status Bar */}
