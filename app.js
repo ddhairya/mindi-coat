@@ -1021,8 +1021,6 @@ function App() {
             </div>
           ))}
         </div>
-        </div>
-        </div>
       </div>
 
       {/* Round Summary Modal */}
