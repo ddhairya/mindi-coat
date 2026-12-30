@@ -943,8 +943,6 @@ function App() {
             const position = getTrickCardPosition(play.seat);
             return (
                             <div key={play.card.id} className="card-land absolute z-[1] h-0 w-16" style={{ left: position.left, top: position.top, '--card-land-duration': `${CARD_LANDING_DELAY_MS}ms` }}><div className="absolute left-0 top-0 flex w-16 -translate-x-1/2 -translate-y-1/2 justify-center"><CardView card={play.card} disabled small isWinning={provisionalWinner?.seat === play.seat && provisionalWinner?.card.id === play.card.id} /></div><span className="absolute left-0 top-[2.25rem] w-16 truncate text-center text-[9px] font-bold text-emerald-100">{getPlayerName(play.seat).split(' (')[0]}</span></div>
-                
-                <span 
 
             );
           })}
