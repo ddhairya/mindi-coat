@@ -641,7 +641,7 @@ function App() {
   };
 
 
-  const getSeatPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 44 * Math.cos(angle)) + '%', top: (50 + 42 * Math.sin(angle)) + '%' }; }; const getTrickCardPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 27 * Math.cos(angle)) + '%', top: (50 + 27 * Math.sin(angle)) + '%' }; }; const tableShape = playerCount === 6 ? 'polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0% 50%)' : playerCount === 8 ? 'polygon(30% 2%, 70% 2%, 98% 30%, 98% 70%, 70% 98%, 30% 98%, 2% 70%, 2% 30%)' : null; if (screen === 'LOBBY') {
+  const getSeatPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 44 * Math.cos(angle)) + '%', top: (50 + 42 * Math.sin(angle)) + '%' }; }; const getTrickCardPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 34 * Math.cos(angle)) + '%', top: (50 + 34 * Math.sin(angle)) + '%' }; }; const tableShape = playerCount === 6 ? 'polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0% 50%)' : playerCount === 8 ? 'polygon(30% 2%, 70% 2%, 98% 30%, 98% 70%, 70% 98%, 30% 98%, 2% 70%, 2% 30%)' : null; if (screen === 'LOBBY') {
     const roomPlayers = Object.values(onlinePlayers).sort((a, b) => Number(a.seat) - Number(b.seat));
     return <div className="max-w-md mx-auto p-6 min-h-screen flex flex-col justify-center gap-4">
       <div className="bg-emerald-900 border border-emerald-700 rounded-2xl p-5 space-y-4 text-center">
@@ -803,8 +803,8 @@ function App() {
           const position = getSeatPosition(seat);
           return <div key={`seat-${seat}`} className="absolute z-10" style={{ left: position.left, top: position.top }}>{renderSeatCard(seat)}</div>;
         })}
-        <div className="absolute left-1/2 top-1/2 z-20 h-[150px] w-[150px] -translate-x-1/2 -translate-y-1/2 sm:h-[190px] sm:w-[190px]">
-          <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[10px] sm:text-xs font-extrabold text-amber-200">
+        <div className="absolute left-1/2 top-1/2 z-20 h-[220px] w-[220px] -translate-x-1/2 -translate-y-1/2 sm:h-[250px] sm:w-[250px]">
+          <div className="absolute left-1/2 top-0 -translate-x-1/2 text-center text-[10px] sm:text-xs font-extrabold text-amber-200">
             {turn === humanSeat ? 'YOUR TURN — play a card' : `${getPlayerName(turn)}'s turn`}
           </div>
           {currentHath.map(play => {
