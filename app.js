@@ -789,7 +789,7 @@ function App() {
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
               Your name
             </label>
-            <input aria-label="Your name" value={playerName} onChange={event => setPlayerName(event.target.value)} placeholder="Enter your name" maxLength={8} className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" />
+            <input aria-label="Your name" value={playerName} onChange={event => setPlayerName(event.target.value.slice(0, 8))} placeholder="Enter your name" maxLength={8} className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" />
             <p className="mb-2 text-xs text-emerald-300">In solo mode, the remaining seats are filled by bots.</p>
             <div className="grid grid-cols-3 gap-2">
               {[4, 6, 8].map(num => (
