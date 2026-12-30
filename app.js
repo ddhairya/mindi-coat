@@ -953,7 +953,7 @@ function App() {
             const position = getSeatPosition(seat);
             const isHoldingHath = provisionalWinner?.seat === seat;
             return (
-              <div key={seat} className={`absolute z-10 inline-flex w-fit min-w-[3.25rem] max-w-[7.25rem] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl border px-1.5 py-1 text-center text-[8px] shadow-lg transition sm:max-w-32 sm:px-2 sm:py-1.5 sm:text-[10px] ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
+              <div key={seat} className={`absolute z-10 inline-flex w-fit min-w-[3.25rem] max-w-[7.25rem] -translate-x-1/2 -translate-y-1/2 flex-col items-center rounded-xl border px-1.5 py-1 text-center text-[8px] shadow-lg transition sm:max-w-32 sm:px-2 sm:py-1.5 sm:text-[10px] ${isHoldingHath ? 'border-amber-200 bg-amber-400/45 ring-2 ring-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.45)]' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
                 <div className="flex flex-wrap items-center justify-center gap-0.5 text-center font-bold">
                   <span className="max-w-full break-words">{getPlayerName(seat).split(' (')[0]}</span>
                   {seat % 2 === humanSeat % 2 && <span className="rounded bg-sky-300 px-0.5 text-[7px] font-extrabold text-slate-950 sm:text-[8px]">P</span>}
@@ -961,7 +961,7 @@ function App() {
                   {dealer === seat && <span className="rounded bg-amber-400 px-0.5 text-[8px] font-extrabold text-slate-950 sm:text-[9px]">D</span>}
                 </div>
                 <div className="mt-1 text-emerald-100"><span>H: <b className="text-white">{playerHaths[seat] || 0}</b></span></div>
-                {isHoldingHath && <div className="mt-1 text-[7px] font-extrabold uppercase text-amber-200 sm:text-[9px]">Winning Hath</div>}
+                
               </div>
             );
           })}
