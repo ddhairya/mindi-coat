@@ -759,7 +759,7 @@ function App() {
           <button onClick={() => setScreen('MENU')} className="rounded-lg bg-amber-400 px-4 py-2 font-bold text-slate-950">Back to menu</button>
         </header>
         <div className="space-y-4 rounded-2xl border border-emerald-700 bg-emerald-900/80 p-4 text-sm leading-relaxed shadow-xl sm:p-6">
-          <section><h2 className="mb-1 text-lg font-bold text-amber-300">Players and teams</h2><p>Play with 4, 6, or 8 players. Seats alternate between Team A (even seats) and Team B (odd seats). The P label means partner, your teammate on the same team. In solo play, bots fill the other seats.</p></section>
+          <section><h2 className="mb-1 text-lg font-bold text-amber-300">Players and teams</h2><p>Play with 4, 6, or 8 players. Seats alternate between Team A (even seats) and Team B (odd seats). In solo play, bots fill the other seats.</p></section>
           <section><h2 className="mb-1 text-lg font-bold text-amber-300">Cards and dealing</h2><p>Use one 52-card deck for 4 or 6 players and two decks for 8 players. For 6 players, remove four 2s so everyone gets 8 cards. Deal all cards evenly.</p></section>
           <section><h2 className="mb-1 text-lg font-bold text-amber-300">Winning a Hath</h2><p>Each player plays one card per Hath. Follow the suit led when you can. The highest trump wins; if no trump is played, the highest card of the suit led wins. The winner takes the Hath for their team and leads the next one. With two decks, when the highest winning card is duplicated, the second identical card played wins.</p></section>
           <section><h2 className="mb-1 text-lg font-bold text-amber-300">Trump options</h2><p><b>Cut Trump:</b> No trump starts the round. The first player unable to follow suit sets trump by playing a different suit.</p><p className="mt-2"><b>Hide Trump:</b> The player after the dealer hides one card. When short-suited, another player may reveal it; that player must play trump if they have one. The player who hid it cannot reveal it.</p></section>
@@ -962,7 +962,7 @@ function App() {
                   {turn === seat && <span className="rounded bg-amber-300 px-1 text-[8px] font-extrabold text-slate-950">TURN</span>}
                   {dealer === seat && <span className="rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">D</span>}
                 </div>
-                <div className="mt-1 flex justify-between gap-1 text-emerald-100"><span>Haths: <b className="text-white">{playerHaths[seat] || 0}</b></span><span>Cards: {playMode === 'ONLINE' ? (handCounts[seat] ?? hands[seat]?.length ?? 0) : (hands[seat]?.length || 0)}</span></div>
+                <div className="mt-1 text-emerald-100"><span>H: <b className="text-white">{playerHaths[seat] || 0}</b></span></div>
                 {isHoldingHath && <div className="mt-1 text-[9px] font-extrabold uppercase text-amber-200">Winning Hath</div>}
               </div>
             );
