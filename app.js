@@ -955,15 +955,15 @@ function App() {
             const position = getSeatPosition(seat);
             const isHoldingHath = provisionalWinner?.seat === seat;
             return (
-              <div key={seat} className={`absolute z-10 w-[92px] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-1 text-[8px] shadow-lg transition sm:w-32 sm:p-2 sm:text-[11px] ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
+              <div key={seat} className={`absolute z-10 w-[78px] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-0.5 text-[7px] shadow-lg transition sm:w-28 sm:p-1.5 sm:text-[10px] ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
                 <div className="flex items-center gap-1 font-bold">
                   <span className="min-w-0 flex-1 truncate">{getPlayerName(seat).split(' (')[0]}</span>
-                  {seat % 2 === humanSeat % 2 && <span className="rounded bg-sky-300 px-1 text-[8px] font-extrabold text-slate-950">P</span>}
-                  {turn === seat && <span className="rounded bg-amber-300 px-1 text-[8px] font-extrabold text-slate-950">TURN</span>}
-                  {dealer === seat && <span className="rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">D</span>}
+                  {seat % 2 === humanSeat % 2 && <span className="rounded bg-sky-300 px-0.5 text-[7px] font-extrabold text-slate-950 sm:text-[8px]">P</span>}
+                  {turn === seat && <span className="rounded bg-amber-300 px-0.5 text-[7px] font-extrabold text-slate-950 sm:text-[8px]">TURN</span>}
+                  {dealer === seat && <span className="rounded bg-amber-400 px-0.5 text-[8px] font-extrabold text-slate-950 sm:text-[9px]">D</span>}
                 </div>
                 <div className="mt-1 text-emerald-100"><span>H: <b className="text-white">{playerHaths[seat] || 0}</b></span></div>
-                {isHoldingHath && <div className="mt-1 text-[9px] font-extrabold uppercase text-amber-200">Winning Hath</div>}
+                {isHoldingHath && <div className="mt-1 text-[7px] font-extrabold uppercase text-amber-200 sm:text-[9px]">Winning Hath</div>}
               </div>
             );
           })}
