@@ -6,7 +6,7 @@
 - **Teams:** Two alternating teams:
   - **Team A:** Even seats (`0, 2, 4...`). Seat `0` is the human player.
   - **Team B:** Odd seats (`1, 3, 5...`).
-  - **Partner label:** The in-game `P` badge means **partner**: a teammate on your team.
+  - **Seat badges:** `P` means partner (a teammate on the same team). `H` shows how many Haths that player has won. Player boxes do not show remaining card counts.
 - **Single-player fill:** If 1 human plays solo, all remaining seats are automatically controlled by computer AI bots.
 
 ## 2. Deck Setup & Equal Dealing
