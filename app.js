@@ -280,12 +280,11 @@ function App() {
     setAwaitingRevealChoice(false);
     setMustPlayTrump(false);
 
-    if (playMode === 'ONLINE') {
-      await leaveRoom();
-      return;
-    }
+    if (playMode === 'ONLINE') await leaveRoom();
 
-    setScreen('MENU');
+    // Reinitialize the app after confirmation so stale round or room state
+    // cannot keep the game screen mounted.
+    window.location.assign(window.location.pathname);
   };
 
   const dealNextRound = () => {
@@ -823,7 +822,7 @@ function App() {
             <button onClick={() => connectRoom(true)} className="w-full py-3 bg-amber-400 text-slate-950 font-extrabold rounded-xl">Create online room</button>
             <div className="flex gap-2"><input value={roomInput} onChange={event => setRoomInput(event.target.value.toUpperCase())} placeholder="Room code" className="min-w-0 flex-1 rounded-lg bg-emerald-950 px-3 py-2" /><button onClick={() => connectRoom(false)} className="rounded-lg bg-emerald-700 px-4 font-bold">Join</button></div>
             {onlineError && <p role="alert" className="text-sm text-rose-300">{onlineError}</p>}
-            {!onlineUid && <p className="text-xs text-emerald-300">Connecting to Firebase sign-in…</p>}
+            {!onlineUid && <p className="text-xs text-emerald-300">Connecting to Firebase sign-inâ€¦</p>}
           </div> : <button
             onClick={() => {
               setDealer(0);
@@ -961,7 +960,7 @@ function App() {
       {/* Human Player Hand */}
       <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-3">
         <div className="flex justify-between items-center mb-2 text-xs text-emerald-300">
-          <span className="min-w-0 font-bold"><span className="text-white">{getPlayerName(humanSeat).split(' (')[0]}</span><span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>{turn === humanSeat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">YOUR TURN</span>} <span className="ml-1">Haths: {playerHaths[humanSeat] || 0} · {humanHand.length} cards</span></span>
+          <span className="min-w-0 font-bold"><span className="text-white">{getPlayerName(humanSeat).split(' (')[0]}</span><span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>{turn === humanSeat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">YOUR TURN</span>} <span className="ml-1">Haths: {playerHaths[humanSeat] || 0} Â· {humanHand.length} cards</span></span>
           <button
             onClick={startOver}
             disabled={playMode === 'ONLINE' && !roomIsHost}
@@ -1015,7 +1014,7 @@ function App() {
               onClick={dealNextRound}
               disabled={roundTransitionPending}
               className="w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold rounded-xl disabled:opacity-50"
-            >{roundTransitionPending ? 'Starting next round…' : 'Deal Next Round'}</button> : <p className="text-emerald-200">Waiting for the host to deal the next round.</p>}
+            >{roundTransitionPending ? 'Starting next roundâ€¦' : 'Deal Next Round'}</button> : <p className="text-emerald-200">Waiting for the host to deal the next round.</p>}
             {roundSummary.forfeit && <button
               onClick={() => playMode === 'ONLINE' ? leaveRoom() : setScreen('MENU')}
               className="w-full py-2 border border-emerald-500 text-emerald-100 font-bold rounded-xl"
