@@ -6,14 +6,21 @@ const {
   getLegalCards,
   getProvisionalHathWinner,
   chooseBotCard
-} = window.GameEngine; const CARD_LANDING_DELAY_MS = 140; const HATH_COLLECTION_DELAY_MS = 900; const BOT_TURN_DELAY_MS = 650; const ROUND_START_DELAY_MS = 500;function CardView({ card, onClick, disabled, isWinning, small }) {
+} = window.GameEngine;
+
+const CARD_LANDING_DELAY_MS = 140;
+const HATH_COLLECTION_DELAY_MS = 900;
+const BOT_TURN_DELAY_MS = 650;
+const ROUND_START_DELAY_MS = 500;
+
+function CardView({ card, onClick, disabled, isWinning, small, compact }) {
   if (!card) return null;
   return (
     <button
       onClick={onClick}
       disabled={disabled}
       className={`relative bg-white rounded-lg shadow-md border-2 flex flex-col justify-between p-1.5 transition-all
-        ${small ? 'w-12 h-16 text-xs' : 'w-14 h-20 sm:w-16 sm:h-24 text-sm'}
+        ${small ? 'w-12 h-16 text-xs' : compact ? 'w-6 h-9 p-0.5 text-[9px] sm:w-9 sm:h-13 sm:p-1 sm:text-[10px]' : 'w-14 h-20 sm:w-16 sm:h-24 text-sm'}
         ${isWinning ? 'border-amber-400 ring-2 ring-amber-300 scale-105' : 'border-slate-300'}
         ${card.isMindi ? 'bg-amber-50' : ''}
         ${disabled ? 'opacity-45 cursor-not-allowed' : 'hover:-translate-y-2 cursor-pointer active:scale-95'}
@@ -32,6 +39,31 @@ const {
       )}
     </button>
   );
+}
+
+function roundedPolygonPath(points, radius = 7) {
+  const corners = points.map((point, index) => {
+    const previous = points[(index - 1 + points.length) % points.length];
+    const next = points[(index + 1) % points.length];
+    const pointToward = (target) => {
+      const dx = target[0] - point[0];
+      const dy = target[1] - point[1];
+      const distance = Math.hypot(dx, dy);
+      const inset = Math.min(radius, distance / 2);
+      return [point[0] + dx / distance * inset, point[1] + dy / distance * inset];
+    };
+    return { start: pointToward(previous), end: pointToward(next), point };
+  });
+
+  const format = ([x, y]) => `${x.toFixed(2)} ${y.toFixed(2)}`;
+  return corners.reduce((path, corner, index) => {
+    const nextStart = corners[(index + 1) % corners.length].start;
+    return `${path} Q ${format(corner.point)} ${format(corner.end)} L ${format(nextStart)}`;
+  }, `M ${format(corners[0].start)}`) + ' Z';
+}
+
+function insetPolygon(points, scale = 0.965) {
+  return points.map(([x, y]) => [50 + (x - 50) * scale, 50 + (y - 50) * scale]);
 }
 
 function playCardSound() {
@@ -105,9 +137,11 @@ function App() {
 
   // Scores
   const [teamMindis, setTeamMindis] = useState([0, 0]);
-  const [teamHaths, setTeamHaths] = useState([0, 0]); const [teamMindiSuits, setTeamMindiSuits] = useState([[], []]);
+  const [teamHaths, setTeamHaths] = useState([0, 0]);
+  const [teamMindiCards, setTeamMindiCards] = useState([[], []]);
   const [playerHaths, setPlayerHaths] = useState([]);
-  const [roundSummary, setRoundSummary] = useState(null); const [roundTransitionPending, setRoundTransitionPending] = useState(false);
+  const [roundSummary, setRoundSummary] = useState(null);
+  const [roundTransitionPending, setRoundTransitionPending] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [playMode, setPlayMode] = useState('SOLO');
   const [roomInput, setRoomInput] = useState('');
@@ -168,7 +202,8 @@ function App() {
         setTrumpSuit(game.trumpSuit || null);
         setTrumpHiderSeat(game.trumpHiderSeat ?? null); setAwaitingHidePick(!!game.awaitingHidePick);
         setAwaitingRevealChoice(!!game.awaitingRevealChoice); setMustPlayTrump(!!game.mustPlayTrump);
-        setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]); setTeamMindiSuits(game.teamMindiSuits || [[], []]);
+        setTeamMindis(game.teamMindis || [0, 0]); setTeamHaths(game.teamHaths || [0, 0]);
+        setTeamMindiCards(game.teamMindiCards || [[], []]);
         setPlayerHaths(game.playerHaths || []); setDealer(game.dealer || 0);
         setCoatHolder(game.coatHolder ?? null); setBavaniyoHolder(game.bavaniyoHolder ?? null);
         setRoundSummary(game.roundSummary || null); setStatusMsg(game.statusMsg || '');
@@ -209,15 +244,57 @@ function App() {
     return () => privateRef.off('value', onPrivateHands);
   }, [roomCode, roomIsHost, playerCount]);
 
+  const recordForfeit = (seat) => {
+    if (roundSummary) return;
+    const losingTeam = seat % 2;
+    const winningTeam = 1 - losingTeam;
+    const dealingTeam = dealer % 2;
+    const nextDealer = dealingTeam !== winningTeam
+      ? (dealer + 2) % playerCount
+      : (dealer + 1) % playerCount;
+    const winningTeamName = winningTeam === 0 ? 'Team A' : 'Team B';
+
+    setAwaitingHidePick(false);
+    setAwaitingRevealChoice(false);
+    setRoundSummary({
+      headline: `${winningTeamName} wins by forfeit`,
+      finalMindis: [...teamMindis],
+      finalHaths: [...teamHaths],
+      nextDealer,
+      forfeit: true
+    });
+    setStatusMsg(`${getPlayerName(seat)} forfeited the round. ${winningTeamName} wins.`);
+  };
+
+  const startOver = () => {
+    if (playMode === 'ONLINE' && !roomIsHost) return;
+    if (!window.confirm('Start over? This resets the current match and starts a new round with the same mode and settings.')) return;
+
+    setDealer(0);
+    setCoatHolder(null);
+    setBavaniyoHolder(null);
+    setIsCardLanding(false);
+    startNewRound(0, playerCount, trumpMode);
+  };
+
+  const dealNextRound = () => {
+    if (roundTransitionPending || !roundSummary) return;
+    setRoundTransitionPending(true);
+    setTimeout(() => {
+      startNewRound(roundSummary.nextDealer);
+      setRoundTransitionPending(false);
+    }, ROUND_START_DELAY_MS);
+  };
+
   useEffect(() => {
     if (!roomCode || !roomIsHost || !window.mindiDatabase || screen === 'MENU') return;
     const game = {screen, handCounts: hands.map(hand => hand.length), turn, currentHath, trumpSuit, trumpHiderSeat,
-      awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths, teamMindiSuits,
+      awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis, teamHaths, teamMindiCards,
       playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg};
     window.mindiDatabase.ref(`rooms/${roomCode}/game`).set(game);
   }, [roomCode, roomIsHost, screen, hands, turn, currentHath, trumpSuit, hiddenCard,
     trumpHiderSeat, awaitingHidePick, awaitingRevealChoice, mustPlayTrump, teamMindis,
-    teamHaths, teamMindiSuits, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
+    teamHaths, teamMindiCards, playerHaths, dealer, coatHolder, bavaniyoHolder, roundSummary, statusMsg]);
 
   useEffect(() => {
     if (!roomCode || !roomIsHost || !window.mindiDatabase) return;
@@ -233,8 +310,10 @@ function App() {
       const action = snapshot.val();
       if (!action || action.actorUid === onlineUid) return;
       const player = onlinePlayers[action.actorUid];
-      if (!player || Number(player.seat) !== turn) { snapshot.ref.remove(); return; }
-      if (action.kind === 'PLAY_CARD' && action.cardId) {
+      if (!player || (action.kind !== 'FORFEIT' && Number(player.seat) !== turn)) { snapshot.ref.remove(); return; }
+      if (action.kind === 'FORFEIT' && !roundSummary) {
+        recordForfeit(Number(player.seat));
+      } else if (action.kind === 'PLAY_CARD' && action.cardId) {
         const seat = Number(player.seat);
         const hand = hands[seat] || [];
         const card = hand.find(item => item.id === action.cardId);
@@ -252,7 +331,7 @@ function App() {
     };
     actionsRef.on('child_added', onAction);
     return () => actionsRef.off('child_added', onAction);
-  }, [roomCode, roomIsHost, onlineUid, onlinePlayers, turn, hands, currentHath, mustPlayTrump, trumpSuit, trumpMode, awaitingRevealChoice, awaitingHidePick, trumpHiderSeat]);
+  }, [roomCode, roomIsHost, onlineUid, onlinePlayers, turn, hands, currentHath, mustPlayTrump, trumpSuit, trumpMode, awaitingRevealChoice, awaitingHidePick, trumpHiderSeat, roundSummary]);
 
   const sendOnlineAction = (action) => {
     if (!roomCode || roomIsHost || !window.mindiDatabase) return false;
@@ -325,9 +404,11 @@ function App() {
     setTrumpSuit(null);
     setHiddenCard(null);
     setTeamMindis([0, 0]);
-    setTeamHaths([0, 0]); setTeamMindiSuits([[], []]);
+    setTeamHaths([0, 0]);
+    setTeamMindiCards([[], []]);
     setPlayerHaths(Array(count).fill(0));
-    setRoundSummary(null); setRoundTransitionPending(false);
+    setRoundSummary(null);
+    setRoundTransitionPending(false);
     setAwaitingRevealChoice(false);
     setMustPlayTrump(false);
 
@@ -365,7 +446,7 @@ function App() {
     setScreen('PLAY');
   };
 
-  const startOver = () => { if (!window.confirm('Return to the main menu? Your current match will end.')) return; setScreen('MENU'); setRoundSummary(null); setRoundTransitionPending(false); setAwaitingHidePick(false); setAwaitingRevealChoice(false); setIsCardLanding(false); }; const dealNextRound = () => { if (roundTransitionPending || !roundSummary) return; setRoundTransitionPending(true); setTimeout(() => { startNewRound(roundSummary.nextDealer); setRoundTransitionPending(false); }, ROUND_START_DELAY_MS); }; const handleSelectHiddenTrump = (card, seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
+  const handleSelectHiddenTrump = (card, seat = (playMode === 'ONLINE' ? onlineSeat : 0)) => {
     const updatedHands = hands.map((h, idx) =>
       idx === seat ? h.filter(c => c.id !== card.id) : h
     );
@@ -428,17 +509,23 @@ function App() {
     nextTeamMindis[winningTeam] += mindisEarned;
 
     const nextTeamHaths = [...teamHaths];
-    nextTeamHaths[winningTeam] += 1; const nextteamMindiSuits = teamMindiSuits.map(suits => [...suits]); completedHath.filter(play => play.card.isMindi).forEach(({card}) => nextteamMindiSuits[winningTeam].push(card.suit));
+    nextTeamHaths[winningTeam] += 1;
+
+    const nextTeamMindiCards = teamMindiCards.map(cards => [...cards]);
+    nextTeamMindiCards[winningTeam].push(...completedHath
+      .filter(({ card }) => card.isMindi)
+      .map(({ card }) => ({ id: card.id, suit: card.suit })));
 
     const nextPlayerHaths = [...playerHaths];
     nextPlayerHaths[winnerSeat] += 1;
 
     setTeamMindis(nextTeamMindis);
-    setTeamHaths(nextTeamHaths); setTeamMindiSuits(nextteamMindiSuits);
+    setTeamHaths(nextTeamHaths);
+    setTeamMindiCards(nextTeamMindiCards);
     setPlayerHaths(nextPlayerHaths);
     setCurrentHath([]);
 
-    // Check if round is finished (no cards left in hands, ignoring 1 Hide Trump if unrevealed)
+    // Check if round is finished (no cards left in hands, ignoring 1 Hidden Trump if unrevealed)
     const cardsRemaining = updatedHands.reduce((sum, h) => sum + h.length, 0);
     if (cardsRemaining === 0) {
       finishRound(nextTeamMindis, nextTeamHaths);
@@ -461,7 +548,8 @@ function App() {
     const team0Bavaniyo = finalHaths[0] === totalHaths;
     const team1Bavaniyo = finalHaths[1] === totalHaths;
 
-    if (bavaniyoHolder !== null) {      const defendingTeam = 1 - bavaniyoHolder;
+    if (bavaniyoHolder !== null) {
+      const defendingTeam = 1 - bavaniyoHolder;
       if ((defendingTeam === 0 && team0Bavaniyo) || (defendingTeam === 1 && team1Bavaniyo)) {
         roundWinnerTeam = defendingTeam;
         nextBavaniyo = null;
@@ -494,7 +582,7 @@ function App() {
       if (finalMindis[0] === totalMindis || finalMindis[1] === totalMindis) {
         roundWinnerTeam = finalMindis[0] === totalMindis ? 0 : 1;
         nextCoat = roundWinnerTeam;
-        headline = `Mindi Koat! Team ${roundWinnerTeam === 0 ? 'A' : 'B'} captured all ${totalMindis} Mindis!`;
+        headline = `MINDI COAT! Team ${roundWinnerTeam === 0 ? 'A' : 'B'} captured all ${totalMindis} Mindis!`;
       } else if (finalMindis[0] !== finalMindis[1]) {
         roundWinnerTeam = finalMindis[0] > finalMindis[1] ? 0 : 1;
         headline = `Team ${roundWinnerTeam === 0 ? 'A' : 'B'} won with ${finalMindis[roundWinnerTeam]} Mindis!`;
@@ -526,21 +614,21 @@ function App() {
     });
   };
 
-  // Handle Bot turns & Human Hide Trump prompt
+  // Handle Bot turns & Human Hidden Trump prompt
   useEffect(() => {
     if (screen !== 'PLAY' || roundSummary || awaitingHidePick || isCardLanding) return;
     if (currentHath.length === playerCount) return;
 
     const currentHand = hands[turn] || [];
     if (currentHand.length === 0) {
-      // The Hide Trump is the hider's final card if nobody revealed it earlier.
+      // The Hidden Trump is the hider's final card if nobody revealed it earlier.
       // Return it before the last Hath so every player can complete the trick.
       if (trumpMode === 'HIDDEN' && !trumpSuit && hiddenCard && turn === trumpHiderSeat) {
         setHands(prev => prev.map((h, idx) =>
           idx === trumpHiderSeat ? [...h, hiddenCard] : h
         ));
         setTrumpSuit(hiddenCard.suit);
-        setStatusMsg(`Final Hath: Hide Trump is revealed automatically (${hiddenCard.symbol}).`);
+        setStatusMsg(`Final Hath: hidden Trump is revealed automatically (${hiddenCard.symbol}).`);
       }
       return;
     }
@@ -559,7 +647,7 @@ function App() {
       if (playMode === 'ONLINE' && roomIsHost && turn !== 0) return;
       if (canAskReveal && !awaitingRevealChoice) {
         setAwaitingRevealChoice(true);
-        setStatusMsg('You have no cards of the led suit! Reveal the Hide Trump or skip?');
+        setStatusMsg('You have no cards of the led suit! Reveal the hidden Trump or skip?');
       }
       return;
     }
@@ -569,10 +657,10 @@ function App() {
       let activeTrump = trumpSuit;
       let botHands = hands;
       if (canAskReveal) {
-        // Bot reveals Hide Trump
+        // Bot reveals hidden trump
         activeTrump = hiddenCard.suit;
         setTrumpSuit(activeTrump);
-        // Return Hide Trump to hider's hand
+        // Return Hidden Trump to hider's hand
         botHands = hands.map((h, idx) =>
           idx === trumpHiderSeat ? [...h, hiddenCard] : h
         );
@@ -597,7 +685,7 @@ function App() {
     );
     setMustPlayTrump((hands[seat] || []).some(card => card.suit === hiddenCard.suit));
     setAwaitingRevealChoice(false);
-    setStatusMsg(`Hide Trump revealed: ${hiddenCard.label}${hiddenCard.symbol}! Play a card.`);
+    setStatusMsg(`Hidden Trump revealed: ${hiddenCard.label}${hiddenCard.symbol}! Play a card.`);
   };
 
   const provisionalWinner = getProvisionalHathWinner(currentHath, trumpSuit);
@@ -609,39 +697,29 @@ function App() {
     ? humanHand.filter(card => card.suit === trumpSuit)
     : getLegalCards(humanHand, currentHath);
   const trumpObj = GAME_SUITS.find(s => s.id === trumpSuit);
-  const otherSeats = Array.from({ length: playerCount - 1 }, (_, position) => (humanSeat + position + 1) % playerCount);
-  const partnerSeats = otherSeats.filter(seat => seat % 2 === humanSeat % 2);
-  const opponentSeats = otherSeats.filter(seat => seat % 2 !== humanSeat % 2);
-  const splitAt = Math.ceil(opponentSeats.length / 2);
-  const leftOpponentSeats = opponentSeats.slice(0, splitAt);
-  const rightOpponentSeats = opponentSeats.slice(splitAt);
-  const renderSeatCard = (seat) => {
-    const isHoldingHath = provisionalWinner && provisionalWinner.seat === seat;
-    return (
-      <div key={seat} className={`min-w-0 p-2 rounded-xl border text-xs transition ${
-        isHoldingHath
-          ? 'bg-amber-500/25 border-amber-400 ring-1 ring-amber-300'
-          : turn === seat
-          ? 'bg-emerald-800 border-emerald-400'
-          : 'bg-emerald-900/60 border-emerald-800'
-      }`}>
-        <div className="flex items-center justify-between gap-1 font-bold">
-          <span className="min-w-0 truncate">{getPlayerName(seat)}</span>
-          {seat % 2 === humanSeat % 2 && <span className="shrink-0 rounded bg-sky-300 px-1 text-[9px] font-extrabold text-slate-950">PARTNER</span>}
-          {turn === seat && <span className="shrink-0 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>}
-          {dealer === seat && <span className="shrink-0 rounded bg-amber-400 px-1 text-[10px] font-extrabold text-slate-950">D</span>}
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-1 mt-1 text-[11px] text-emerald-200">
-          <span>Haths: <strong className="text-white">{playerHaths[seat] || 0}</strong></span>
-          <span>Cards: {playMode === 'ONLINE' ? (handCounts[seat] ?? hands[seat]?.length ?? 0) : (hands[seat]?.length || 0)}</span>
-        </div>
-        {isHoldingHath && <div className="mt-1 text-[10px] font-extrabold text-amber-300 uppercase">Winning Hath</div>}
-      </div>
-    );
+  const getSeatPosition = (seat) => {
+    const seatOffset = (seat - humanSeat + playerCount) % playerCount;
+    const angle = Math.PI / 2 + (seatOffset * 2 * Math.PI) / playerCount;
+    return {
+      left: `${50 + 40 * Math.cos(angle)}%`,
+      top: `${50 + 42 * Math.sin(angle)}%`
+    };
   };
+  const getTrickCardPosition = (seat) => {
+    const seatOffset = (seat - humanSeat + playerCount) % playerCount;
+    const angle = Math.PI / 2 + (seatOffset * 2 * Math.PI) / playerCount;
+    return {
+      left: `${50 + 34 * Math.cos(angle)}%`,
+      top: `${50 + 34 * Math.sin(angle)}%`
+    };
+  };
+  const tableShape = playerCount === 6
+    ? [[25, 0], [75, 0], [100, 50], [75, 100], [25, 100], [0, 50]]
+    : playerCount === 8
+    ? [[30, 0], [70, 0], [100, 25], [100, 75], [70, 100], [30, 100], [0, 75], [0, 25]]
+    : null;
 
-
-  const getSeatPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 44 * Math.cos(angle)) + '%', top: (50 + 42 * Math.sin(angle)) + '%' }; }; const getTrickCardPosition = (seat) => { const step = (seat - humanSeat + playerCount) % playerCount; const angle = Math.PI / 2 + (2 * Math.PI * step / playerCount); return { left: (50 + 34 * Math.cos(angle)) + '%', top: (50 + 34 * Math.sin(angle)) + '%' }; }; const tableShape = playerCount === 6 ? 'polygon(25% 2%, 75% 2%, 100% 50%, 75% 98%, 25% 98%, 0% 50%)' : playerCount === 8 ? 'polygon(30% 2%, 70% 2%, 98% 30%, 98% 70%, 70% 98%, 30% 98%, 2% 70%, 2% 30%)' : null; if (screen === 'LOBBY') {
+  if (screen === 'LOBBY') {
     const roomPlayers = Object.values(onlinePlayers).sort((a, b) => Number(a.seat) - Number(b.seat));
     return <div className="max-w-md mx-auto p-6 min-h-screen flex flex-col justify-center gap-4">
       <div className="bg-emerald-900 border border-emerald-700 rounded-2xl p-5 space-y-4 text-center">
@@ -667,7 +745,6 @@ function App() {
       <div className="max-w-md mx-auto p-6 flex flex-col justify-center min-h-screen gap-6">
         <div className="text-center">
           <h1 className="text-4xl font-extrabold text-amber-400 tracking-tight">Mindi Koat</h1>
-          
         </div>
 
         <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-5 space-y-5 shadow-xl">
@@ -753,17 +830,23 @@ function App() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto p-3 sm:p-4 flex flex-col justify-between min-h-screen gap-3">
+    <div className="w-full max-w-2xl mx-auto px-2 py-3 sm:px-4 sm:py-4 flex flex-col min-h-screen gap-2 sm:gap-3">
       {/* Top Live Scoreboard & Match Status */}
       <div className="bg-emerald-900/90 border border-emerald-700 rounded-2xl p-3 shadow-lg space-y-2">
-        <div className="flex items-center justify-between text-xs sm:text-sm">
-          <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 text-[9px] sm:text-sm">
+          <div className="min-w-0 bg-emerald-950/80 px-1.5 py-1.5 sm:px-3 rounded-lg border border-emerald-700 text-center">
             <span className="font-bold text-amber-300">Team A (You):</span>{' '}
-            
-            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team A collected 10s">{(teamMindiSuits[0] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[0] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
+            <span className="font-extrabold">{teamMindis[0]}</span> Mindis |{' '}
+            <span className="font-extrabold text-emerald-300">{teamHaths[0]}</span> Haths
+            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team A collected 10s">
+              {teamMindiCards[0].length === 0 ? <span className="text-emerald-400">No 10s yet</span> : teamMindiCards[0].map((card, index) => {
+                const suit = GAME_SUITS.find(item => item.id === card.suit);
+                return <span key={`${card.id}-${index}`} className={suit?.color === 'text-red-600' ? 'text-red-400' : 'text-white'}>10{suit?.symbol}</span>;
+              })}
+            </div>
           </div>
 
-          <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700 text-center">
+          <div className="bg-emerald-950/80 px-2 py-1.5 sm:px-3 rounded-lg border border-emerald-700 text-center">
             <div className="text-[10px] uppercase text-emerald-400">Trump</div>
             <div className="font-extrabold text-base">
               {trumpObj ? (
@@ -778,10 +861,16 @@ function App() {
             </div>
           </div>
 
-          <div className="bg-emerald-950/80 px-3 py-1.5 rounded-lg border border-emerald-700">
+          <div className="min-w-0 bg-emerald-950/80 px-1.5 py-1.5 sm:px-3 rounded-lg border border-emerald-700 text-center">
             <span className="font-bold text-sky-300">Team B:</span>{' '}
-            
-            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team B collected 10s">{(teamMindiSuits[1] || []).length === 0 ? <span className="text-emerald-400">No 10s yet</span> : (teamMindiSuits[1] || []).map((suitId, index) => <span key={index} className={suitId === 'HEARTS' || suitId === 'DIAMONDS' ? 'text-red-400' : 'text-white'}>10{(GAME_SUITS.find(suit => suit.id === suitId) || {}).symbol}</span>)}</div>
+            <span className="font-extrabold">{teamMindis[1]}</span> Mindis |{' '}
+            <span className="font-extrabold text-emerald-300">{teamHaths[1]}</span> Haths
+            <div className="mt-1 flex min-h-3 flex-wrap justify-center gap-x-1.5 text-[10px]" aria-label="Team B collected 10s">
+              {teamMindiCards[1].length === 0 ? <span className="text-emerald-400">No 10s yet</span> : teamMindiCards[1].map((card, index) => {
+                const suit = GAME_SUITS.find(item => item.id === card.suit);
+                return <span key={`${card.id}-${index}`} className={suit?.color === 'text-red-600' ? 'text-red-400' : 'text-white'}>10{suit?.symbol}</span>;
+              })}
+            </div>
           </div>
         </div>
 
@@ -790,39 +879,65 @@ function App() {
           <div className="bg-amber-500/20 border border-amber-400 text-amber-200 text-xs font-bold px-3 py-1 rounded-lg text-center">
             {bavaniyoHolder !== null
               ? `BAVANIYO ACTIVE: Held by Team ${bavaniyoHolder === 0 ? 'A' : 'B'}`
-              : `Mindi Koat ACTIVE: Held by Team ${coatHolder === 0 ? 'A' : 'B'}`}
+              : `MINDI COAT ACTIVE: Held by Team ${coatHolder === 0 ? 'A' : 'B'}`}
           </div>
         )}
       </div>
 
-      {/* Alternating seats follow the table shape for each player count. */}
-      <div className="relative h-[300px] sm:h-[360px] w-full">
-        <div className={`absolute inset-x-[16%] top-[17%] bottom-[17%] bg-emerald-500/60 shadow-[0_0_30px_rgba(16,185,129,0.12)] ${tableShape ? '' : 'rounded-[2rem]'}`} style={tableShape ? { clipPath: tableShape } : undefined} />
-        <div className={`absolute inset-x-[16.5%] top-[18.5%] bottom-[18.5%] bg-emerald-950/90 ${tableShape ? '' : 'rounded-[1.8rem]'}`} style={tableShape ? { clipPath: tableShape } : undefined} />
-        {otherSeats.map(seat => {
-          const position = getSeatPosition(seat);
-          return <div key={`seat-${seat}`} className="absolute z-10" style={{ left: position.left, top: position.top }}>{renderSeatCard(seat)}</div>;
-        })}
-        <div className="absolute left-1/2 top-1/2 z-20 h-[220px] w-[220px] -translate-x-1/2 -translate-y-1/2 sm:h-[250px] sm:w-[250px]">
-          <div className="absolute left-1/2 top-1/2 z-20 -translate-x-1/2 -translate-y-1/2 rounded-lg bg-emerald-950/90 px-2 py-1 text-center text-[10px] sm:text-xs font-extrabold text-amber-200">
-            {turn === humanSeat ? 'YOUR TURN' : `${getPlayerName(turn).split(' (')[0]}'s turn`}
-          </div>
-          {currentHath.map(play => {
+      {/* Seats arranged around a player-count table */}
+      <div className="relative mx-auto w-full h-[min(84vw,330px)] min-h-[280px] sm:h-[390px]">
+        {tableShape ? (
+          <>
+            <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-x-[16%] top-[17%] h-[66%] w-[68%] overflow-visible" style={{ filter: 'drop-shadow(0 0 16px rgba(16,185,129,0.12))' }}>
+              <path d={roundedPolygonPath(tableShape)} fill="#10b981" fillOpacity=".6" />
+            </svg>
+            <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-x-[16.5%] top-[18.5%] h-[63%] w-[67%]">
+              <path d={roundedPolygonPath(insetPolygon(tableShape))} fill="#022c22" fillOpacity=".9" />
+            </svg>
+          </>
+        ) : (
+          <>
+            <div className="absolute inset-x-[16%] top-[17%] bottom-[17%] rounded-[2rem] bg-emerald-500/60 shadow-[0_0_30px_rgba(16,185,129,0.12)]" />
+            <div className="absolute inset-x-[16.5%] top-[18.5%] bottom-[18.5%] rounded-[1.8rem] bg-emerald-950/90" />
+          </>
+        )}
+        <div className="absolute left-1/2 top-1/2 h-[min(64vw,220px)] w-[min(64vw,220px)] -translate-x-1/2 -translate-y-1/2 sm:h-[250px] sm:w-[250px]">
+          {currentHath.length === 0 ? (
+            <div className="absolute inset-0 flex items-center justify-center px-2 text-center text-xs sm:text-sm text-emerald-300">Waiting for {getPlayerName(turn)} to lead</div>
+          ) : currentHath.map(play => {
             const position = getTrickCardPosition(play.seat);
-            return <div key={play.card.id} className="card-land absolute z-10 flex w-14 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1 sm:w-16" style={{ left: position.left, top: position.top, '--card-land-duration': CARD_LANDING_DELAY_MS + 'ms' }}>
-              <CardView card={play.card} disabled small isWinning={provisionalWinner && provisionalWinner.seat === play.seat && provisionalWinner.card.id === play.card.id} />
-              <span className="text-[10px] font-bold text-emerald-200">{getPlayerName(play.seat).split(' (')[0]}</span>
-            </div>;
+            return (
+              <div key={play.card.id} className="card-land absolute z-[1] flex w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-1" style={{ left: position.left, top: position.top, '--card-land-duration': `${CARD_LANDING_DELAY_MS}ms` }}>
+                <CardView card={play.card} disabled small isWinning={provisionalWinner?.seat === play.seat && provisionalWinner?.card.id === play.card.id} />
+                <span className="max-w-16 truncate text-[9px] font-bold text-emerald-100">{getPlayerName(play.seat).split(' (')[0]}</span>
+              </div>
+            );
           })}
         </div>
+        <div className="absolute inset-0">
+          {Array.from({ length: playerCount }).map((_, seat) => {
+            if (seat === humanSeat) return null;
+            const position = getSeatPosition(seat);
+            const isHoldingHath = provisionalWinner?.seat === seat;
+            return (
+              <div key={seat} className={`absolute z-10 w-[104px] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-1.5 text-[9px] shadow-lg transition sm:w-36 sm:p-2.5 sm:text-xs ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
+                <div className="flex items-center gap-1 font-bold">
+                  <span className="min-w-0 flex-1 truncate">{getPlayerName(seat).split(' (')[0]}</span>
+                  {seat % 2 === humanSeat % 2 && <span className="rounded bg-sky-300 px-1 text-[8px] font-extrabold text-slate-950">PARTNER</span>}
+                  {turn === seat && <span className="rounded bg-amber-300 px-1 text-[8px] font-extrabold text-slate-950">TURN</span>}
+                  {dealer === seat && <span className="rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">D</span>}
+                </div>
+                <div className="mt-1 flex justify-between gap-1 text-emerald-100"><span>Haths: <b className="text-white">{playerHaths[seat] || 0}</b></span><span>Cards: {playMode === 'ONLINE' ? (handCounts[seat] ?? hands[seat]?.length ?? 0) : (hands[seat]?.length || 0)}</span></div>
+                {isHoldingHath && <div className="mt-1 text-[9px] font-extrabold uppercase text-amber-200">Winning Hath</div>}
+              </div>
+            );
+          })}
+        </div>
+
         {awaitingRevealChoice && (
-          <div className="absolute left-1/2 top-1/2 z-30 flex -translate-x-1/2 -translate-y-1/2 gap-2 rounded-xl border border-amber-400 bg-slate-900/95 p-3">
-            <button onClick={() => playMode === 'ONLINE' && !roomIsHost ? sendOnlineAction({kind: 'REVEAL'}) : handleRevealTrump(humanSeat)} className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950">Reveal Trump</button>
-            <button onClick={() => {
-              if (playMode === 'ONLINE' && !roomIsHost) { sendOnlineAction({kind: 'SKIP_REVEAL'}); return; }
-              setAwaitingRevealChoice(false);
-              setStatusMsg('Skipped reveal. Play any off-suit card.');
-            }} className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-bold text-white">Skip &amp; Play Off-Suit</button>
+          <div className="absolute inset-x-4 bottom-2 z-20 flex flex-wrap justify-center gap-2 rounded-xl border border-amber-400 bg-slate-900/95 p-2">
+            <button onClick={() => playMode === 'ONLINE' && !roomIsHost ? sendOnlineAction({kind: 'REVEAL'}) : handleRevealTrump(humanSeat)} className="rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950">Reveal Hidden Trump</button>
+            <button onClick={() => { if (playMode === 'ONLINE' && !roomIsHost) { sendOnlineAction({kind: 'SKIP_REVEAL'}); return; } setAwaitingRevealChoice(false); setStatusMsg('Skipped reveal. Play any off-suit card.'); }} className="rounded-lg bg-slate-700 px-3 py-1.5 text-xs font-bold text-white">Skip & Play Off-Suit</button>
           </div>
         )}
       </div>
@@ -835,10 +950,16 @@ function App() {
       {/* Human Player Hand */}
       <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-3">
         <div className="flex justify-between items-center mb-2 text-xs text-emerald-300">
-          <span className="font-bold"><span className="block">{getPlayerName(humanSeat)} <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span> {turn === humanSeat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">TURN</span>} {dealer === humanSeat && <span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">D</span>}</span><span className="block text-[10px] font-normal">Haths: {playerHaths[humanSeat] || 0} · Cards: {playMode === 'ONLINE' ? (handCounts[humanSeat] ?? humanHand.length) : humanHand.length} {provisionalWinner && provisionalWinner.seat === humanSeat && <span className="ml-1 font-extrabold text-amber-300">Winning Hath</span>}</span><span className="block">Your Hand ({humanHand.length} cards)</span></span>
-          {playMode === 'ONLINE' ? <button onClick={leaveRoom} className="underline hover:text-white">Leave room</button> : <button onClick={startOver} className="underline hover:text-white">Start Over</button>}
+          <span className="min-w-0 font-bold"><span className="text-white">{getPlayerName(humanSeat).split(' (')[0]}</span><span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>{turn === humanSeat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">YOUR TURN</span>} <span className="ml-1">Haths: {playerHaths[humanSeat] || 0} · {humanHand.length} cards</span></span>
+          <button
+            onClick={startOver}
+            disabled={playMode === 'ONLINE' && !roomIsHost}
+            className="underline hover:text-white disabled:opacity-50 disabled:cursor-not-allowed"
+            title={playMode === 'ONLINE' && !roomIsHost ? 'Only the host can restart the match.' : 'Restart the match with the same mode and settings.'}
+          >Start Over</button>
         </div>
-        <div className="flex flex-wrap justify-center gap-1.5">
+        <div className="overflow-x-auto">
+        <div className="flex w-max min-w-full flex-nowrap justify-center gap-0.5 px-1 pb-1">
           {humanHand.map(card => {
             const isLegal = legalHumanCards.some(c => c.id === card.id);
             const canClick =
@@ -852,6 +973,7 @@ function App() {
                 key={card.id}
                 card={card}
                 disabled={!canClick}
+                  compact
                 onClick={() => {
                   if (awaitingHidePick) {
                     if (playMode === 'ONLINE' && !roomIsHost) sendOnlineAction({kind: 'HIDE_CARD', cardId: card.id});
@@ -862,6 +984,7 @@ function App() {
               />
             );
           })}
+        </div>
         </div>
       </div>
 
@@ -878,9 +1001,14 @@ function App() {
               </div>
             </div>
             {playMode !== 'ONLINE' || roomIsHost ? <button
-              onClick={dealNextRound} disabled={roundTransitionPending}
-              className="w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold rounded-xl"
-            >Deal Next Round</button> : <p className="text-emerald-200">Waiting for the host to deal the next round.</p>}
+              onClick={dealNextRound}
+              disabled={roundTransitionPending}
+              className="w-full py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold rounded-xl disabled:opacity-50"
+            >{roundTransitionPending ? 'Starting next round…' : 'Deal Next Round'}</button> : <p className="text-emerald-200">Waiting for the host to deal the next round.</p>}
+            {roundSummary.forfeit && <button
+              onClick={() => playMode === 'ONLINE' ? leaveRoom() : setScreen('MENU')}
+              className="w-full py-2 border border-emerald-500 text-emerald-100 font-bold rounded-xl"
+            >{playMode === 'ONLINE' ? 'Leave after forfeit' : 'Return to mode menu'}</button>}
           </div>
         </div>
       )}
