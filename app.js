@@ -751,7 +751,7 @@ function App() {
     </div>;
   }
 
-  if (screen === 'MENU') {
+  
     return (
       <div className="max-w-md mx-auto p-6 flex flex-col justify-center min-h-screen gap-6">
         <div className="text-center">
@@ -759,7 +759,7 @@ function App() {
         </div>
 
         <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-5 space-y-5 shadow-xl">
-          <div className="grid grid-cols-2 gap-2">
+
             <button onClick={() => setPlayMode('SOLO')} className={`p-2 rounded-lg font-bold ${playMode === 'SOLO' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-950 text-white'}`}>Solo vs bots</button>
             <button onClick={() => setPlayMode('ONLINE')} className={`p-2 rounded-lg font-bold ${playMode === 'ONLINE' ? 'bg-amber-400 text-slate-950' : 'bg-emerald-950 text-white'}`}>Online room</button>
           </div>
@@ -795,7 +795,7 @@ function App() {
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
               Trump (Hukum) Mode
             </label>
-            <div className="grid grid-cols-2 gap-2">
+  
               <button
                 onClick={() => setTrumpMode('KAIPE')}
                 className={`p-3 rounded-xl text-left border transition ${
