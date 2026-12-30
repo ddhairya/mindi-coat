@@ -114,7 +114,7 @@ function playCardSound() {
 function App() {
   const lastSoundedCardRef = useRef('');
   const [screen, setScreen] = useState('MENU');
-  const [playerCount, setPlayerCount] = useState(4); const [playerNamesText, setPlayerNamesText] = useState('You, Bot 1, Bot 2, Bot 3, Bot 4, Bot 5, Bot 6, Bot 7');
+  const [playerCount, setPlayerCount] = useState(4); const [playerName, setPlayerName] = useState('');
   const [trumpMode, setTrumpMode] = useState('KAIPE'); // 'KAIPE' | 'HIDDEN'
 
   // Persistent multi-round match state
@@ -187,9 +187,6 @@ function App() {
       if (room.settings) {
         setPlayerCount(room.settings.playerCount || 4);
         setTrumpMode(room.settings.trumpMode || 'KAIPE');
-        setPlayerNamesText(Array.from({length: room.settings.playerCount || 4}, (_, seat) =>
-          Object.values(players).find(player => Number(player.seat) === seat)?.name || `Seat ${seat + 1}`
-        ).join(', '));
       }
       if (room.game) {
         const game = room.game;
@@ -363,9 +360,8 @@ function App() {
       if (!code) throw new Error('Enter a room code to join.');
       const roomRef = window.mindiDatabase.ref(`rooms/${code}`);
       if (makeRoom) {
-        const names = playerNamesText.split(',').map(name => name.trim()).filter(Boolean);
         await roomRef.set({hostUid: uid, status: 'lobby', settings: {playerCount, trumpMode},
-          players: {[uid]: {uid, seat: 0, name: names[0] || 'Player 1', joinedAt: Date.now()}}});
+          players: {[uid]: {uid, seat: 0, name: playerName.trim() || 'Player 1', joinedAt: Date.now()}}});
       } else {
         const [statusSnapshot, settingsSnapshot, playersSnapshot] = await Promise.all([
           roomRef.child('status').get(), roomRef.child('settings').get(), roomRef.child('players').get()
@@ -379,7 +375,7 @@ function App() {
           const used = Object.values(players).map(player => Number(player.seat));
           const seat = Array.from({length: room.settings?.playerCount || 4}, (_, index) => index).find(index => !used.includes(index));
           if (seat === undefined) throw new Error('This room is full.');
-          const name = playerNamesText.split(',')[0]?.trim() || `Player ${seat + 1}`;
+          const name = playerName.trim() || `Player ${seat + 1}`;
           await roomRef.child(`players/${uid}`).set({uid, seat, name, joinedAt: Date.now()});
         }
       }
@@ -401,9 +397,14 @@ function App() {
   };
 
   const getPlayerName = (seat) => {
-    if (seat === 0) return `${playerNamesText.split(',')[0]?.trim() || 'You'} (Team A)`;
     const teamLabel = seat % 2 === 0 ? 'Team A' : 'Team B';
-    const name = playerNamesText.split(',')[seat]?.trim() || `Bot ${seat}`; return `${name} (${teamLabel})`;
+    const onlinePlayer = playMode === 'ONLINE'
+      ? Object.values(onlinePlayers).find(player => Number(player.seat) === seat)
+      : null;
+    const name = onlinePlayer?.name || (seat === 0
+      ? playerName.trim() || 'You'
+      : `Bot ${seat}`);
+    return `${name} (${teamLabel})`;
   };
 
   const startNewRound = (nextDealer = dealer, count = playerCount, mode = trumpMode) => {
@@ -764,9 +765,11 @@ function App() {
           </div>
           <div>
             <label className="block text-xs uppercase tracking-wider text-emerald-300 mb-2 font-bold">
-              Players (solo practice: you + AI bots)
+              Your name
             </label>
-            <input aria-label="Player names, comma separated by seat" value={playerNamesText} onChange={event => setPlayerNamesText(event.target.value)} placeholder="Enter names in seat order, separated by commas" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" /><div className="grid grid-cols-3 gap-2">
+            <input aria-label="Your name" value={playerName} onChange={event => setPlayerName(event.target.value)} placeholder="Enter your name" className="mb-2 w-full rounded-lg border border-emerald-700 bg-emerald-950 px-3 py-2 text-sm text-white placeholder:text-emerald-500 focus:border-amber-400 focus:outline-none" />
+            <p className="mb-2 text-xs text-emerald-300">In solo mode, the remaining seats are filled by bots.</p>
+            <div className="grid grid-cols-3 gap-2">
               {[4, 6, 8].map(num => (
                 <button
                   key={num}
