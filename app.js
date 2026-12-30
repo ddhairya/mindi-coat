@@ -755,7 +755,7 @@ function App() {
     return (
       <div className="max-w-md mx-auto p-6 flex flex-col justify-center min-h-screen gap-6">
         <div className="text-center">
-          <h1 className="text-4xl font-extrabold text-amber-400 tracking-tight">Mindi કોટ</h1>
+          <h1 className="text-4xl font-extrabold text-amber-400 tracking-tight">{'Mindi \u0A95\u0ACB\u0A9F'}</h1>
         </div>
 
         <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-5 space-y-5 shadow-xl">
