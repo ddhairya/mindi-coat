@@ -955,7 +955,7 @@ function App() {
             const position = getSeatPosition(seat);
             const isHoldingHath = provisionalWinner?.seat === seat;
             return (
-              <div key={seat} className={`absolute z-10 w-[104px] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-1.5 text-[9px] shadow-lg transition sm:w-36 sm:p-2.5 sm:text-xs ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
+              <div key={seat} className={`absolute z-10 w-[92px] -translate-x-1/2 -translate-y-1/2 rounded-xl border p-1 text-[8px] shadow-lg transition sm:w-32 sm:p-2 sm:text-[11px] ${isHoldingHath ? 'border-amber-300 bg-amber-500/25 ring-1 ring-amber-300' : turn === seat ? 'border-emerald-300 bg-emerald-700/95' : 'border-emerald-700 bg-emerald-900/95'}`} style={{ left: position.left, top: position.top }}>
                 <div className="flex items-center gap-1 font-bold">
                   <span className="min-w-0 flex-1 truncate">{getPlayerName(seat).split(' (')[0]}</span>
                   {seat % 2 === humanSeat % 2 && <span className="rounded bg-sky-300 px-1 text-[8px] font-extrabold text-slate-950">P</span>}
