@@ -113,7 +113,7 @@ function playCardSound() {
 
 function App() {
   const lastSoundedCardRef = useRef('');
-  const [screen, setScreen] = useState('MENU');
+  const [screen, setScreen] = useState('MENU'), [showStartOverConfirm, setShowStartOverConfirm] = useState(false);
   const [playerCount, setPlayerCount] = useState(4); const [playerName, setPlayerName] = useState('');
   const [trumpMode, setTrumpMode] = useState('KAIPE'); // 'KAIPE' | 'HIDDEN'
 
@@ -268,7 +268,7 @@ function App() {
     const confirmationMessage = playMode === 'ONLINE'
       ? 'Start over? This will close the online room and return to the main menu.'
       : 'Start over? This will end the current match and return to the main menu.';
-    if (!window.confirm(confirmationMessage)) return;
+    setShowStartOverConfirm(true); return;
 
     setIsCardLanding(false);
     setRoundSummary(null);
@@ -284,7 +284,7 @@ function App() {
     window.location.assign(window.location.pathname);
   };
 
-  const dealNextRound = () => {
+  const confirmStartOver = async () => { setShowStartOverConfirm(false); setIsCardLanding(false); setRoundSummary(null); setRoundTransitionPending(false); setAwaitingHidePick(false); setAwaitingRevealChoice(false); setMustPlayTrump(false); if (playMode === 'ONLINE') await leaveRoom(); window.location.assign(window.location.pathname); }; const dealNextRound = () => {
     if (roundTransitionPending || !roundSummary) return;
     setRoundTransitionPending(true);
     setTimeout(() => {
@@ -975,7 +975,7 @@ function App() {
         )}
       </div>
 
-      {/* Status Bar */}
+      {showStartOverConfirm && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm" onClick={event => { if (event.target === event.currentTarget) setShowStartOverConfirm(false); }}><div role="dialog" aria-modal="true" aria-labelledby="start-over-title" className="w-full max-w-sm rounded-2xl border border-emerald-500 bg-emerald-950 p-5 text-center shadow-2xl"><div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-amber-400/15 text-2xl text-amber-300">↻</div><h2 id="start-over-title" className="text-lg font-extrabold text-white">Start over?</h2><p className="mt-2 text-sm leading-relaxed text-emerald-100">{playMode === 'ONLINE' ? 'This will close the online room and return you to the main menu.' : 'This will end the current match and return you to the main menu.'}</p><div className="mt-5 flex justify-center gap-3"><button onClick={() => setShowStartOverConfirm(false)} className="rounded-xl border border-emerald-600 px-4 py-2 text-sm font-bold text-emerald-100 transition hover:bg-emerald-900">Cancel</button><button onClick={confirmStartOver} className="rounded-xl bg-rose-500 px-4 py-2 text-sm font-extrabold text-white transition hover:bg-rose-400">Start Over</button></div></div></div>} {/* Status Bar */}
       <div className="text-center text-xs sm:text-sm font-medium text-amber-200 bg-emerald-900/80 py-1.5 px-3 rounded-xl">
         {statusMsg}
       </div>
