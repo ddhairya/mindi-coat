@@ -985,7 +985,7 @@ function App() {
       {/* Human Player Hand */}
       <div className="bg-emerald-900/80 border border-emerald-700 rounded-2xl p-3">
         <div className="flex justify-between items-center mb-2 text-xs text-emerald-300">
-          <span className="min-w-0 font-bold"><span className="text-white">{getPlayerName(humanSeat).split(' (')[0]}</span><span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>{turn === humanSeat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">YOUR TURN</span>} <span className="ml-1">Haths: {playerHaths[humanSeat] || 0} · {humanHand.length} cards</span></span>
+          <span className="min-w-0 font-bold"><span className="text-white">{getPlayerName(humanSeat).split(' (')[0]}</span><span className="ml-1 rounded bg-amber-400 px-1 text-[9px] font-extrabold text-slate-950">YOU</span>{turn === humanSeat && <span className="ml-1 rounded bg-amber-300 px-1 text-[9px] font-extrabold text-slate-950">YOUR TURN</span>} <span className="ml-1">H: {playerHaths[humanSeat] || 0}</span></span>
           <button
             onClick={startOver}
             disabled={playMode === 'ONLINE' && !roomIsHost}
