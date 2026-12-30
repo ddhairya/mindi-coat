@@ -266,15 +266,26 @@ function App() {
     setStatusMsg(`${getPlayerName(seat)} forfeited the round. ${winningTeamName} wins.`);
   };
 
-  const startOver = () => {
+  const startOver = async () => {
     if (playMode === 'ONLINE' && !roomIsHost) return;
-    if (!window.confirm('Start over? This resets the current match and starts a new round with the same mode and settings.')) return;
+    const confirmationMessage = playMode === 'ONLINE'
+      ? 'Start over? This will close the online room and return to the main menu.'
+      : 'Start over? This will end the current match and return to the main menu.';
+    if (!window.confirm(confirmationMessage)) return;
 
-    setDealer(0);
-    setCoatHolder(null);
-    setBavaniyoHolder(null);
     setIsCardLanding(false);
-    startNewRound(0, playerCount, trumpMode);
+    setRoundSummary(null);
+    setRoundTransitionPending(false);
+    setAwaitingHidePick(false);
+    setAwaitingRevealChoice(false);
+    setMustPlayTrump(false);
+
+    if (playMode === 'ONLINE') {
+      await leaveRoom();
+      return;
+    }
+
+    setScreen('MENU');
   };
 
   const dealNextRound = () => {
